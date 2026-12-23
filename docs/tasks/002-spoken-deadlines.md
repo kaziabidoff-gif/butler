@@ -1,6 +1,6 @@
 # Task 002: Spoken deadlines become due dates and reminders
 
-Status: option D approved and built on `feat/spoken-deadlines`. Not deployed.
+Status: option D approved and built, merged and deployed on 2026-12-24.
 Phase 2 work. Read first: `docs/SHORTCUTS.md` (payload), `docs/BUTLER_ARCHITECTURE.md`.
 
 ## Goal
