@@ -1,6 +1,7 @@
 import { TalorysAgent as UpstreamAgent } from "../agent/talorys-agent";
 import { ASK_PATH, AskGuard, handleAsk } from "./ask/route";
 import { applySpokenDates, silenceFinished } from "./dates/apply";
+import { preferDarkTheme } from "./theme";
 
 /**
  * The upstream agent with Butler behaviour added. It keeps the name `TalorysAgent`
@@ -8,6 +9,11 @@ import { applySpokenDates, silenceFinished } from "./dates/apply";
  */
 export class TalorysAgent extends UpstreamAgent {
   private readonly askGuard = new AskGuard();
+
+  override async onStart(): Promise<void> {
+    await super.onStart();
+    preferDarkTheme(this.services.settings);
+  }
 
   /** The ask route has its own token check, so it is answered before the upstream API. */
   override async onRequest(request: Request): Promise<Response> {
