@@ -49,6 +49,10 @@ Add to Butler sends `type` = `capture.note`, `external_id`, `title`:
 
 An accepted event does not become a task by itself. A rule under Events, Rules must match `capture.note` and run Create task with title `{{title}}`.
 
+## Ask Butler
+
+Reads open tasks aloud and changes nothing. Setup and the lock screen test are in `docs/tasks/003-ask-butler.md`. It uses its own source, allowed event type `butler.ask`.
+
 ## Limits
 
 - Apple Intelligence needs an iPhone 15 Pro or newer. Its language list does not include Bangla. Test with your own text.

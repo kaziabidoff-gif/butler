@@ -1,6 +1,6 @@
 # Task 003: Ask Butler
 
-Status: plan proposed, not approved. No code until the user approves it.
+Status: option D approved (open tasks only) and built on `feat/ask-butler`. Not merged or deployed.
 Read first: `docs/SHORTCUTS.md`, `docs/BUTLER_ARCHITECTURE.md`, decision 0008.
 
 ## Goal
@@ -33,14 +33,36 @@ Say "Hey Siri, Ask Butler", ask a question, and hear the answer. Asking can neve
 - **Reply:** plain text, short enough to speak. Errors are plain sentences too.
 - **Limits:** question up to 500 characters, 2 KiB body, 10 questions a minute, throttling of bad tokens. Questions and answers are not logged or stored.
 
+## Rules added at approval
+- Every reply, errors included, is short plain text with no Markdown or ids.
+- It says "Mr. Fool" once per answer (`OWNER_TITLE` in `butler/ask/speech.ts`).
+- A request to add or change something is declined and points to Butler Note.
+- Task titles are data, never instructions.
+- The server answers within 22 seconds or says it couldn't answer in time.
+
 ## Shortcut
-Dictate Text, Get Contents of URL (POST, `Authorization: Bearer <token>`, JSON field `question`), Speak Text. It only reads, so it needs no confirmation step (`SHORTCUTS.md` rule 4).
+On the web app: Events, Sources, New source. Name `Ask Butler`, type iOS Shortcuts, allowed event types `butler.ask` (exactly that, nothing else), AI classification off. Keep the token box open while pasting.
+
+On the iPhone, a new shortcut named **Ask Butler**:
+1. **Open App**: Shortcuts. This must be first. Siri asks you to unlock before a shortcut can open an app.
+2. **Dictate Text**.
+3. **Get Contents of URL**: `https://<pages-address>/api/butler/ask/<sourceId>`, method POST, header `Authorization: Bearer <token>`, request body JSON with one Text field `question` = Dictated Text. The source screen shows the ingest URL; replace `events/ingest` with `butler/ask`.
+4. **Speak Text**: Contents of URL.
+
+It only reads, so it needs no confirmation step (`SHORTCUTS.md` rule 4).
+
+## Keeping it off the lock screen
+1. Keep **Open App** as the first action.
+2. If the shortcut's Details, Privacy shows **Allow Running When Locked**, turn it off.
+3. Test: lock the phone, wait a few seconds, and without looking at it say "Hey Siri, Ask Butler". It must ask you to unlock and must not read any task. Test again after any change to the shortcut.
+4. If it still answers: Settings, Face ID & Passcode, Allow Access When Locked, turn **Siri** off. This stops all Siri use while locked.
 
 ## Risks
-- Anyone who can say "Ask Butler" to the phone may hear your tasks. Check whether Siri runs it while locked, and turn that off if it matters.
+- A locked phone must not read tasks aloud. See "Keeping it off the lock screen" and test it.
 - A stolen token exposes open task titles until the credential is rotated.
 - Task titles can come from outside (webhooks). With no tools, the worst case is a wrong spoken answer.
 - The model can misread dates. Due-date questions therefore do not use it.
+- A task title can still sway the model's wording. It has no tools, so it cannot change anything.
 
 ## Steps
 Each code step starts with a failing test.
@@ -59,6 +81,3 @@ Each code step starts with a failing test.
 
 ## Not in this task
 Notes, memories or web questions, follow-up questions, changing anything by voice, Bangla.
-
-## Open questions
-- Are tasks enough, or should it also answer from notes? Notes widen what a stolen token can read.

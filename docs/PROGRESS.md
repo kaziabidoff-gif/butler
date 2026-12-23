@@ -16,6 +16,7 @@ Update this file at the end of every task: tick the box and add one line under L
 ## Tasks
 - [x] 001 Deploy the fork and send a first note from a Shortcut
 - [x] 002 Spoken deadlines become due dates and reminders
+- [ ] 003 Ask Butler
 
 ## Open questions
 - Does the BRAC Google account allow forwarding or app access? Is there a domain for Cloudflare Email Routing?
@@ -33,3 +34,4 @@ Format: `YYYY-MM-DD task id: what changed`
 2026-12-24 002: built and tested on feat/spoken-deadlines; not deployed
 2026-12-24 002: deployed, status check healthy; closed on the user's instruction, spoken test on the iPhone not yet reported
 2026-12-24 003: plan written, not approved
+2026-12-24 003: option D built and tested on feat/ask-butler; not merged or deployed
