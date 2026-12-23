@@ -108,7 +108,7 @@ describe("createTaskCompletionUndo", () => {
     createTaskCompletionUndo(qc, toast, { id: "t-4", previousStatus: "todo", completionVersion: 1 })();
 
     await vi.waitFor(() => {
-      expect(toast).toHaveBeenCalledWith("Talorys is temporarily unavailable.", "error");
+      expect(toast).toHaveBeenCalledWith("Butler is temporarily unavailable.", "error");
     });
     expect(invalidateQueries).not.toHaveBeenCalled();
   });

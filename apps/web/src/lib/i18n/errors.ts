@@ -1,3 +1,4 @@
+import { brand } from "../../butler/brand";
 import {
   PASSWORD_MIN_LENGTH,
   isValidationIssueReason,
@@ -292,7 +293,7 @@ export function translateApiError(error: unknown, i18n: Pick<I18n, "t">, fallbac
       const validationMessage = translateValidationDetails(error.details, i18n);
       if (validationMessage) return validationMessage;
     }
-    return error.message.trim() ? error.message : fallback;
+    return error.message.trim() ? brand(error.message) : fallback;
   }
   if (error instanceof Error) {
     return error.message.trim() ? error.message : fallback;

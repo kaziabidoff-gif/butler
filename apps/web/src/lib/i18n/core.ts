@@ -1,3 +1,4 @@
+import { brand } from "../../butler/brand";
 import { type Language, LANGUAGES } from "@talorys/shared";
 import { en } from "./en";
 import { ko } from "./ko";
@@ -65,6 +66,8 @@ export function formatMessage<V>(
     const category = cached(pluralRules, language, () => new Intl.PluralRules(language)).select(Number(params.count));
     text = message[category] ?? message.other;
   }
+  // Templates only: parameter values, which can be the owner's words, are added afterwards.
+  text = brand(text);
   const parts: (string | V)[] = [];
   let last = 0;
   for (const match of text.matchAll(/\{(\w+)\}/g)) {
