@@ -1,3 +1,4 @@
+import { useConfirmDelete } from "../../butler/ConfirmDelete";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { EVENT_STATUSES, type EventStatus, type EventSummary } from "@talorys/shared";
@@ -65,6 +66,7 @@ export function EventActivityTab({ onGoToSources }: { onGoToSources: () => void 
       setOffset(0);
     },
   });
+  const confirm = useConfirmDelete();
 
   const approve = useApiMutation((runId: string) => api(`/events/approvals/${runId}/approve`, { method: "POST", body: {} }), {
     invalidate: [keys.events, keys.eventStats, keys.eventApprovals, keys.today, keys.notifications, ...taskDataKeys],
@@ -230,7 +232,7 @@ export function EventActivityTab({ onGoToSources }: { onGoToSources: () => void 
                 onOpen={() => setSelectedId(ev.id)}
                 onRetry={() => retry.mutate(ev.id)}
                 retrying={retry.isPending && retry.variables === ev.id}
-                onDelete={() => remove.mutate(ev.id)}
+                onDelete={() => confirm.ask(t("events.deleteEvent"), () => remove.mutate(ev.id))}
               />
             ))}
           </ul>
@@ -258,6 +260,7 @@ export function EventActivityTab({ onGoToSources }: { onGoToSources: () => void 
 
       <EventDetailDialog eventId={selectedId} onClose={() => setSelectedId(null)} />
 
+      {confirm.dialog}
       <ConfirmDialog
         open={confirmClear}
         title={t("events.clearHistoryTitle")}

@@ -1,3 +1,4 @@
+import { useConfirmDelete } from "../butler/ConfirmDelete";
 import { type ReactNode, useState } from "react";
 import { GITHUB_URL, type RemoteScope, type RemoteTokenInfo, REMOTE_TOKEN_PREFIX } from "@talorys/shared";
 import { Copy, KeyRound } from "lucide-react";
@@ -65,6 +66,7 @@ export function RemoteAccessCard() {
     success: (r) => t("remote.revokedAll", { count: r.revoked }),
     onSuccess: () => setConfirmAll(false),
   });
+  const confirm = useConfirmDelete();
 
   async function copy(text: string, done = t("remote.tokenCopied")) {
     try {
@@ -185,7 +187,7 @@ export function RemoteAccessCard() {
                   >
                     <div className="flex items-center gap-2">
                       <Badge tone={token.scope === "write" ? "warning" : "neutral"}>{token.scope}</Badge>
-                      <Button variant="ghost" size="sm" aria-label={t("remote.revokeName", { name: token.name })} onClick={() => revoke.mutate(token)} disabled={revoke.isPending}>
+                      <Button variant="ghost" size="sm" aria-label={t("remote.revokeName", { name: token.name })} onClick={() => confirm.ask(t("remote.revokeName", { name: token.name }), () => revoke.mutate(token))} disabled={revoke.isPending}>
                         {t("remote.revoke")}
                       </Button>
                     </div>
@@ -204,6 +206,7 @@ export function RemoteAccessCard() {
           )}
         </div>
       </Card>
+      {confirm.dialog}
       <ConfirmDialog
         open={confirmAll}
         title={t("remote.revokeAllTitle")}

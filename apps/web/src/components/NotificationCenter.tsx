@@ -1,3 +1,4 @@
+import { useConfirmDelete } from "../butler/ConfirmDelete";
 import { BellOff, Check, Trash2 } from "lucide-react";
 import { Button, Drawer, EmptyState, Spinner } from "./ui";
 import { Markdown } from "./Markdown";
@@ -15,6 +16,7 @@ export function NotificationCenter({ open, onClose }: { open: boolean; onClose: 
     invalidate: [keys.notifications],
   });
   const remove = useApiMutation((id: string) => api(`/notifications/${id}`, { method: "DELETE" }), { invalidate: [keys.notifications] });
+  const confirm = useConfirmDelete();
 
   return (
     <Drawer
@@ -83,7 +85,7 @@ export function NotificationCenter({ open, onClose }: { open: boolean; onClose: 
                   <button
                     type="button"
                     disabled={deleting}
-                    onClick={() => remove.mutate(n.id)}
+                    onClick={() => confirm.ask(t("notifications.delete"), () => remove.mutate(n.id))}
                     className="cursor-pointer rounded p-1 text-fg-subtle opacity-100 transition-opacity hover:bg-danger-soft hover:text-danger disabled:opacity-50 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
                     aria-label={t("notifications.delete")}
                     title={t("notifications.delete")}
@@ -96,6 +98,7 @@ export function NotificationCenter({ open, onClose }: { open: boolean; onClose: 
           })}
         </ul>
       )}
+      {confirm.dialog}
     </Drawer>
   );
 }

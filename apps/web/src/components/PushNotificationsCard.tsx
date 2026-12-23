@@ -1,3 +1,4 @@
+import { useConfirmDelete } from "../butler/ConfirmDelete";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PushDevice, PushStatus } from "@talorys/shared";
@@ -216,6 +217,7 @@ function PushControls({ status: s }: { status: PushStatus }) {
   const i18n = useI18n();
   const { t } = i18n;
   const { browserSubscription, checking, confirmedDeviceId, failure, dismissFailure, reconcile, toggle, remove, test } = usePushMutations(s.public_key!);
+  const confirm = useConfirmDelete();
   const blocker = pushBlocker();
   const registered = !!confirmedDeviceId && s.devices.some((d) => d.id === confirmedDeviceId);
   const enabled = browserSubscription === true && registered;
@@ -262,12 +264,13 @@ function PushControls({ status: s }: { status: PushStatus }) {
         >
           <div className="flex items-center gap-2">
             {d.id === confirmedDeviceId && <Badge tone="accent">{t("push.thisDevice")}</Badge>}
-            <Button variant="ghost" aria-label={t("push.removeDevice", { label: d.label })} onClick={() => remove.mutate(d.id)} disabled={remove.isPending}>
+            <Button variant="ghost" aria-label={t("push.removeDevice", { label: d.label })} onClick={() => confirm.ask(t("push.removeDevice", { label: d.label }), () => remove.mutate(d.id))} disabled={remove.isPending}>
               <Trash2 className="h-4 w-4" />
             </Button>
           </div>
         </Row>
       ))}
+      {confirm.dialog}
       <Row label={t("push.sendTestHeading")} hint={t("push.devicesRegistered", { count: s.devices.length, max: s.max_devices })}>
         <Button variant="outline" onClick={() => test.mutate(undefined)} disabled={s.devices.length === 0 || test.isPending}>
           <Send className="h-4 w-4" /> {t("push.sendTestButton")}

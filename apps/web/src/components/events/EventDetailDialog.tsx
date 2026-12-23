@@ -1,3 +1,4 @@
+import { useConfirmDelete } from "../../butler/ConfirmDelete";
 import { Link } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, Check, RotateCw, Sparkles, Trash2, X } from "lucide-react";
@@ -31,6 +32,7 @@ export function EventDetailDialog({ eventId, onClose }: { eventId: string | null
     success: t("events.deleted"),
     onSuccess: onClose,
   });
+  const confirm = useConfirmDelete();
 
   const approve = useApiMutation((runId: string) => api(`/events/approvals/${runId}/approve`, { method: "POST", body: {} }), {
     invalidate: [keys.events, keys.eventStats, keys.eventApprovals, keys.today, keys.notifications, ...taskDataKeys],
@@ -61,7 +63,7 @@ export function EventDetailDialog({ eventId, onClose }: { eventId: string | null
       footer={
         ev ? (
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
-            <Button variant="outline" size="sm" className="text-danger" onClick={() => remove.mutate(undefined)} loading={remove.isPending}>
+            <Button variant="outline" size="sm" onClick={() => confirm.ask(t("events.deleteEvent"), () => remove.mutate(undefined))} loading={remove.isPending}>
               <Trash2 className="h-3.5 w-3.5" /> {t("events.deleteEvent")}
             </Button>
             <div className="flex items-center gap-2">
@@ -280,6 +282,7 @@ export function EventDetailDialog({ eventId, onClose }: { eventId: string | null
           </div>
         </div>
       )}
+      {confirm.dialog}
     </Dialog>
   );
 }
