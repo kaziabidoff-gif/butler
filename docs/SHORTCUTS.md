@@ -62,6 +62,7 @@ Record each device, shortcut and date here.
 | Date | Device | Shortcut | Result |
 | --- | --- | --- | --- |
 | 2026-12-24 | iPhone (iOS 27) | Butler Note (listed above as Add to Butler) | Runs from Siri, returns `accepted: true`, task appears in Tasks |
+| 2026-12-24 | Mac | Butler Note, synced from the iPhone through iCloud | Returns `accepted: true` |
 
 ## Troubleshooting
 
