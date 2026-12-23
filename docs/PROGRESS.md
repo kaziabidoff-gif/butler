@@ -1,0 +1,28 @@
+# Progress
+
+Update this file at the end of every task: tick the box and add one line under Log.
+
+## Phases
+- [ ] 0 Deploy the fork
+- [ ] 1 Capture from Shortcuts
+- [ ] 2 Tasks, brief and approvals
+- [ ] 3 Model router
+- [ ] 4 Mail to tasks
+- [ ] 5 Coding-agent control
+- [ ] 6 Offline
+- [ ] 7 Voice quality and screen control
+- [ ] 8 Swift app
+
+## Tasks
+- [ ] 001 Deploy the fork and send a first note from a Shortcut
+
+## Open questions
+- Does the BRAC Google account allow forwarding or app access? Is there a domain for Cloudflare Email Routing?
+- How does Whisper do on the user's own voice (Workers AI vs Groq)?
+- Do the ChatGPT and Claude desktop apps expose chat text to Accessibility?
+- Which iPhone model? It decides whether Apple's on-device model is available.
+- Does a flat JSON post work from Shortcuts on the Mac?
+
+## Log
+Format: `YYYY-MM-DD task id: what changed`
+2026-12-24 001: fork pinned at 957e72d; install, typecheck and tests pass (Node 25.9.0); payload fields written to SHORTCUTS.md
