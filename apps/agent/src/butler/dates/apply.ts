@@ -1,0 +1,115 @@
+/**
+ * Dates the tasks that dictated notes have just created, and adds their reminders.
+ * These are internal writes from the owner's own words; nothing leaves the account
+ * except the owner's own push.
+ */
+import type { Task, TalorysEvent } from "@talorys/shared";
+import type { Services } from "../../services/container";
+import { toLocalMinute } from "../../services/time";
+import { parseDue } from "./parse";
+import { confirmationText, describeWhen, reminderTime } from "./reminder";
+
+const EVENT_TYPE = "capture.note";
+/** Older notes are left alone, so a first deployment does not date the whole history. */
+const MAX_AGE_MS = 24 * 3_600_000;
+
+/** One row per dated event. The primary key is what stops a second reminder. */
+function ensureTable(s: Services): void {
+  s.db.run(
+    `CREATE TABLE IF NOT EXISTS butler_event_dates (
+       event_id TEXT PRIMARY KEY,
+       task_id TEXT NOT NULL,
+       automation_id TEXT,
+       created_at TEXT NOT NULL
+     )`,
+  );
+}
+
+export async function applySpokenDates(s: Services, now = new Date()): Promise<void> {
+  ensureTable(s);
+  const { events } = s.eventsRepo.list({ event_type: EVENT_TYPE, limit: 100 });
+  for (const event of events) {
+    if (event.is_imported || now.getTime() - Date.parse(event.received_at) > MAX_AGE_MS) continue;
+    try {
+      await dateOne(s, event, now);
+    } catch (error) {
+      // One bad note must not stop the others. Log the id only, never the text.
+      console.error("butler.dates.failed", event.id, error instanceof Error ? error.name : "unknown");
+    }
+  }
+}
+
+function createdTask(s: Services, eventId: string): Task | null {
+  const run = s.eventActionRunsRepo
+    .listInternalForEvent(eventId)
+    .find((r) => r.action_type === "create_task" && r.status === "succeeded" && r.target_entity_id);
+  return run ? s.tasks.get(run.target_entity_id!) : null;
+}
+
+async function dateOne(
+  s: Services,
+  event: Pick<TalorysEvent, "id" | "title" | "received_at">,
+  now: Date,
+): Promise<void> {
+  if (s.db.one(`SELECT 1 AS x FROM butler_event_dates WHERE event_id = ?`, event.id)) return;
+  const task = createdTask(s, event.id);
+  if (!task || task.status === "done" || task.due_at) return;
+
+  const timeZone = s.settings.get().timezone;
+  // Relative to when the note was spoken, not to when it is processed.
+  const due = parseDue(event.title, new Date(event.received_at), timeZone);
+  if (!due) return;
+
+  // Claim before the first await, so an overlapping run cannot add a second reminder.
+  s.db.transaction(() => {
+    s.db.run(
+      `INSERT INTO butler_event_dates (event_id, task_id, created_at) VALUES (?, ?, ?)`,
+      event.id,
+      task.id,
+      now.toISOString(),
+    );
+    s.tasks.update(task.id, { due_at: due.toISOString() });
+  });
+
+  let reminder = reminderTime(due, now, timeZone);
+  let failure: string | undefined;
+  if (reminder) {
+    const id = await createReminder(s, `${event.title} (due ${describeWhen(due, timeZone)})`, reminder, timeZone);
+    if (id) s.db.run(`UPDATE butler_event_dates SET automation_id = ? WHERE event_id = ?`, id, event.id);
+    else {
+      reminder = null;
+      failure = "it could not be created";
+    }
+  }
+
+  s.notifications.create({ title: "Deadline set", body: confirmationText(event.title, due, reminder, now, timeZone, failure) });
+}
+
+async function createReminder(s: Services, message: string, at: Date, timeZone: string): Promise<string | null> {
+  try {
+    const automation = await s.automations.create({
+      name: message.slice(0, 200),
+      kind: "reminder",
+      message,
+      schedule: { type: "once", at: toLocalMinute(at, timeZone) },
+      enabled: true,
+    });
+    return automation.id;
+  } catch (error) {
+    console.error("butler.dates.reminder_failed", error instanceof Error ? error.name : "unknown");
+    // The row is saved before its alarm is registered; if it exists, the upstream watcher recovers it.
+    return s.automations.list().find((a) => a.message === message)?.id ?? null;
+  }
+}
+
+/** True when this reminder belongs to a finished or deleted task and has been switched off instead. */
+export async function silenceFinished(s: Services, automationId: string): Promise<boolean> {
+  ensureTable(s);
+  const row = s.db.one<{ task_id: string }>(`SELECT task_id FROM butler_event_dates WHERE automation_id = ?`, automationId);
+  if (!row) return false;
+  const task = s.tasks.get(row.task_id);
+  if (task && task.status !== "done") return false;
+  // Switched off, not deleted: deleting needs the owner's approval.
+  if (s.automations.get(automationId)?.enabled) await s.automations.update(automationId, { enabled: false });
+  return true;
+}

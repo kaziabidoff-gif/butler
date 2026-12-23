@@ -2,7 +2,7 @@ import { getAgentByName } from "agents";
 import { AGENT_INSTANCE_NAME } from "@talorys/shared";
 import type { Env } from "./env";
 
-export { TalorysAgent } from "./agent/talorys-agent";
+export { TalorysAgent } from "./butler/agent";
 
 /**
  * Backend entry point. The installer deploys it with workers_dev and preview
