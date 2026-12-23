@@ -1,8 +1,13 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { flushSync } from "react-dom";
+import { Link, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { getZonedParts, type Task, type TodayEventsSummary, type TodayProject, type TodaySuggestion } from "@talorys/shared";
+import type { Task, TodayEventsSummary, TodayProject, TodaySuggestion } from "@talorys/shared";
 import { AlarmClock, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight, Circle, CircleDot, Flag, FolderKanban, Lightbulb, MessageSquare, Plus, Webhook, X } from "lucide-react";
+import { deadlineLabel, nextDeadline } from "../butler/deadline";
+import fog from "../butler/assets/fog.webp";
+import { Emblem } from "../butler/Emblem";
+import { WORDS } from "../butler/words";
 import { OnboardingCard } from "../components/OnboardingCard";
 import { TaskEditor } from "../components/TaskEditor";
 import { actionTypeKey, EventStatusBadge } from "../components/events/EventLabels";
@@ -51,7 +56,13 @@ export default function TodayPage() {
   );
   const data = today.data;
   const timezone = data?.timezone ?? settings.data?.timezone ?? "UTC";
-  const hour = data ? getZonedParts(new Date(data.generated_at), data.timezone).hour : new Date().getHours();
+  const navigate = useNavigate();
+  const next = data ? nextDeadline([...data.focus, ...data.tasks.today, ...data.tasks.upcoming], Date.now()) : null;
+  // Focus the composer in the same tap, or iOS will not raise the keyboard.
+  const openChat = () => {
+    flushSync(() => navigate("/chat"));
+    document.querySelector<HTMLTextAreaElement>(".chat-composer textarea")?.focus();
+  };
   const focusIds = new Set(data?.focus.map((task) => task.id) ?? []);
   const upcomingOutsideFocus = (data?.tasks.upcoming ?? []).filter((task) => !focusIds.has(task.id));
   const overdueOutsideFocus = (data?.tasks.overdue ?? []).filter((task) => !focusIds.has(task.id));
@@ -69,21 +80,33 @@ export default function TodayPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 md:px-8 md:py-8">
-      <header className="flex flex-wrap items-end justify-between gap-4 pb-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">{t(greetingKey(hour))}</h1>
-          <p className="mt-1 text-sm text-fg-muted">
-            {data
-              ? new Intl.DateTimeFormat(i18n.locale, { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${data.local_date}T12:00:00Z`))
-              : t("today.subtitle")}
-          </p>
-        </div>
+    <div className="mx-auto w-full max-w-6xl px-4 pb-6 pt-4 sm:px-6 md:px-8 md:py-8">
+      <section className="butler-hero -mx-4 sm:-mx-6 md:-mx-8">
+        <img className="butler-fog" src={fog} alt="" />
+        <h1 className="butler-line relative z-10">{WORDS.todayFirst}<br />{WORDS.todaySecond}</h1>
+        <button type="button" onClick={openChat} aria-label={t("today.ask")} className="relative cursor-pointer rounded-full">
+          <Emblem state="idle" />
+        </button>
+        <p className="relative text-base">{WORDS.star}</p>
+        {next?.due_at && (
+          <Link to={`/tasks?view=open&task=${encodeURIComponent(next.id)}`} aria-label={t("today.openTask", { title: next.title })} className="relative mt-3 flex w-full max-w-md items-baseline justify-between gap-4 px-7 py-2 font-medium">
+            <span className="min-w-0 truncate">{next.title}</span>
+            <span className="butler-brass shrink-0 text-sm font-normal tabular-nums">{deadlineLabel(next.due_at, Date.now(), timezone, i18n.locale)}</span>
+          </Link>
+        )}
+      </section>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 pt-8">
+        <p className="text-sm text-fg-muted">
+          {data
+            ? new Intl.DateTimeFormat(i18n.locale, { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${data.local_date}T12:00:00Z`))
+            : t("today.subtitle")}
+        </p>
         <div className="flex items-center gap-2">
-          <Link to="/tasks?new=1" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-sm font-medium hover:bg-subtle"><Plus className="h-4 w-4" />{t("today.addTask")}</Link>
-          <Link to="/chat" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg hover:opacity-90"><MessageSquare className="h-4 w-4" />{t("today.ask")}</Link>
+          <Link to="/tasks?new=1" className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border-strong px-4 text-sm font-medium hover:bg-subtle"><Plus className="h-4 w-4" />{t("today.addTask")}</Link>
+          <Link to="/chat" className="butler-main inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-medium hover:opacity-90"><MessageSquare className="h-4 w-4" />{t("today.ask")}</Link>
         </div>
-      </header>
+      </div>
 
       {today.error ? (
         <div className="space-y-4">
@@ -208,7 +231,7 @@ function TodayLoading() {
 }
 
 function SummaryCard({ to, value, label, tone }: { to: string; value: number; label: string; tone?: "danger" }) {
-  return <Link to={to} className="rounded-xl border border-border bg-surface px-4 py-3 transition-colors hover:border-border-strong hover:bg-subtle"><p className={cn("text-2xl font-semibold tabular-nums", tone === "danger" && "text-danger")}>{value}</p><p className="mt-0.5 text-xs text-fg-muted">{label}</p></Link>;
+  return <Link to={to} className="rounded-xl border border-border bg-surface px-4 py-3 transition-colors hover:border-border-strong hover:bg-subtle"><p className={cn("text-2xl font-semibold tabular-nums", tone === "danger" && "butler-overdue")}>{value}</p><p className="mt-0.5 text-xs text-fg-muted">{label}</p></Link>;
 }
 
 function SectionHeading({ id, title, description, action }: { id: string; title: string; description?: string; action?: React.ReactNode }) {
@@ -239,7 +262,7 @@ function TaskRow({ task, timezone, projects, onOpen, onComplete, completing, foc
           <ChevronRight className="h-4 w-4 shrink-0 text-fg-subtle opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
         </button>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-subtle">
-          {task.due_at && <span className={cn("inline-flex items-center gap-1", overdue && "font-medium text-danger")}><CalendarDays className="h-3 w-3" />{formatDue(task.due_at, timezone, i18n.locale)}</span>}
+          {task.due_at && <span className={cn("inline-flex items-center gap-1", overdue && "butler-overdue font-medium")}><CalendarDays className="h-3 w-3" />{overdue ? t("tasks.overdue", { due: formatDue(task.due_at, timezone, i18n.locale) }) : formatDue(task.due_at, timezone, i18n.locale)}</span>}
           {task.project_id && <Link to={`/projects/${task.project_id}`} className="inline-flex items-center gap-0.5 text-accent hover:underline">{project?.name ?? t("tasks.viewProject")}<ArrowUpRight className="h-3 w-3" /></Link>}
           {(task.priority === "high" || task.priority === "urgent") && <span className={cn("inline-flex items-center gap-1", task.priority === "urgent" ? "text-danger" : "text-warning")}><Flag className="h-3 w-3" />{t(task.priority === "urgent" ? "tasks.priorityUrgent" : "tasks.priorityHigh")}</span>}
         </div>
@@ -266,7 +289,7 @@ function ProjectRow({ project, timezone }: { project: TodayProject; timezone: st
       <Link to={`/projects/${project.id}`} className="flex items-start gap-3 px-4 py-4 hover:bg-subtle">
         <FolderKanban className="mt-0.5 h-5 w-5 shrink-0 text-fg-subtle" />
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{project.name}</span><span className="mt-1 block text-xs text-fg-muted">{t("today.projectTasks", { count: project.open_tasks })} · {t("today.projectActivity", { when: relativeTime(project.last_activity_at, i18n) })}</span>{project.next_due_at && <span className="mt-1 block text-xs text-fg-subtle">{t("today.nextDue", { due: formatDue(project.next_due_at, timezone, i18n.locale) })}</span>}</span>
-        {project.overdue_tasks > 0 ? <Badge tone="danger">{t("today.projectOverdue", { count: project.overdue_tasks })}</Badge> : project.due_soon_tasks > 0 ? <Badge tone="warning">{t("today.projectDueSoon", { count: project.due_soon_tasks })}</Badge> : <ArrowUpRight className="mt-0.5 h-4 w-4 text-fg-subtle" />}
+        {project.overdue_tasks > 0 ? <Badge className="butler-overdue">{t("today.projectOverdue", { count: project.overdue_tasks })}</Badge> : project.due_soon_tasks > 0 ? <Badge tone="warning">{t("today.projectDueSoon", { count: project.due_soon_tasks })}</Badge> : <ArrowUpRight className="mt-0.5 h-4 w-4 text-fg-subtle" />}
       </Link>
     </li>
   );

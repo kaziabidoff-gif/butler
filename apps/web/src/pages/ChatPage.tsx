@@ -1,3 +1,6 @@
+import { OWNER_TITLE } from "@talorys/shared";
+import { Emblem, WorkingEmblem } from "../butler/Emblem";
+import { WORDS } from "../butler/words";
 import { ConversationList } from "../components/ConversationList";
 import { type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -29,7 +32,7 @@ import { ChatUsage } from "../components/ChatUsage";
 import { Markdown } from "../components/Markdown";
 import { Button, Drawer, Spinner } from "../components/ui";
 import { Logo } from "../components/Logo";
-import { keys, taskDataKeys, useConversation, useConversations, useSettings, useTimezone } from "../hooks/queries";
+import { keys, taskDataKeys, useConversation, useConversations, useTimezone } from "../hooks/queries";
 import { usePageTitle } from "../hooks/pageTitle";
 import { api, streamChat } from "../lib/api";
 import { notifyChatFailure, notifyChatTurn } from "../lib/chatAlerts";
@@ -65,7 +68,6 @@ export function ChatPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const settings = useSettings();
   const conversation = useConversation(conversationId);
   const [stream, setStream] = useState<StreamState | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -258,7 +260,7 @@ export function ChatPage() {
             className="scrollbar-thin min-h-0 flex-1 overflow-y-auto"
           >
             {showEmpty ? (
-              <EmptyChat name={settings.data?.agentName ?? "Talorys"} onPick={(s) => void send(s)} />
+              <EmptyChat onPick={(s) => void send(s)} />
             ) : conversation.isLoading && !streamHere ? (
               <div className="flex justify-center py-16">
                 <Spinner />
@@ -292,6 +294,7 @@ export function ChatPage() {
                   </>
                 )}
                 {remoteStreaming && <AssistantBubble text="" tools={[]} error={null} streaming />}
+                <WorkingEmblem waiting={remoteStreaming || (!!streamHere && !streamHere.done && !streamHere.text)} />
               </div>
             )}
           </div>
@@ -358,7 +361,7 @@ export function chatGreeting(now: Date, timeZone: string, t?: I18n["t"]): string
   return t ? t(key) : translate("en", "en", key);
 }
 
-function EmptyChat({ name, onPick }: { name: string; onPick: (s: string) => void }) {
+function EmptyChat({ onPick }: { onPick: (s: string) => void }) {
   const i18n = useI18n();
   const { t } = i18n;
   const tz = useTimezone();
@@ -367,11 +370,11 @@ function EmptyChat({ name, onPick }: { name: string; onPick: (s: string) => void
   const greeting = chatGreeting(new Date(), tz, t);
   return (
     <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center px-5 py-10 animate-fade-in">
-      <div className="flex items-center gap-3 text-fg-muted">
-        <Logo className="h-8 w-8" />
-        <span className="text-sm font-medium">{name}</span>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="butler-line">{WORDS.chat}</h2>
+        <Emblem size={104} />
       </div>
-      <h1 className="mt-6 text-3xl font-semibold tracking-tight text-fg md:text-4xl">{greeting}.</h1>
+      <h1 className="mt-6 text-3xl font-medium tracking-tight text-fg md:text-4xl">{greeting}, {OWNER_TITLE}.</h1>
       <p className="mt-2 text-lg text-fg-muted">{t("chat.promptQuestion")}</p>
       <div className="mt-8 grid gap-2.5 sm:grid-cols-2">
         {SUGGESTIONS.map(({ key, icon: Icon }) => {
@@ -630,8 +633,8 @@ function Composer({
   }
 
   return (
-    <div className="chat-composer shrink-0 border-t border-border bg-bg px-3 pb-[calc(env(safe-area-inset-bottom)+4.5rem)] pt-3 md:px-6 md:pb-5">
-      <div className="mx-auto flex w-full max-w-3xl items-end gap-2 rounded-2xl border border-border bg-surface p-2 shadow-sm focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15">
+    <div className="chat-composer shrink-0 bg-bg px-3 pb-[calc(env(safe-area-inset-bottom)+4.5rem)] pt-3 md:px-6 md:pb-5">
+      <div className="mx-auto flex w-full max-w-3xl items-end gap-2 rounded-[2rem] border border-border-strong bg-bg p-2 shadow-sm focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15">
         <textarea
           ref={ref}
           rows={1}
@@ -649,7 +652,7 @@ function Composer({
             <Square className="h-3.5 w-3.5 fill-current" />
           </Button>
         ) : (
-          <Button size="icon" onClick={submit} disabled={!value.trim()} aria-label={t("chat.sendMessage")} className="rounded-xl">
+          <Button size="icon" onClick={submit} disabled={!value.trim()} aria-label={t("chat.sendMessage")} >
             <ArrowUp className="h-4 w-4" />
           </Button>
         )}

@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { PendingAction } from "@talorys/shared";
 import { CheckCircle2, LoaderCircle, ShieldAlert, XCircle } from "lucide-react";
 import { Button } from "./ui";
+import { WORDS } from "../butler/words";
 import { keys, taskDataKeys, useApiMutation } from "../hooks/queries";
 import { api } from "../lib/api";
 import { cn } from "../lib/utils";
@@ -56,10 +57,11 @@ export function ApprovalCard({ action: initial }: { action: PendingAction }) {
     );
   }
   return (
-    <div role="group" aria-label={t("approval.needed")} className="rounded-lg border border-warning/40 bg-surface px-3 py-2.5 shadow-sm">
+    <div role="group" aria-label={t("approval.needed")} className="rounded-2xl border border-border-strong bg-surface px-4 py-4">
       <div className="flex items-start gap-2 text-sm">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
         <div className="min-w-0">
+          <p className="text-xl font-medium tracking-tight text-fg">{WORDS.approval}</p>
           <p className="break-words font-medium text-fg">{action.summary}?</p>
           <p className="text-xs text-fg-muted">
             {external ? t("approval.externalWarning") : t("approval.localWarning")}
@@ -81,12 +83,12 @@ export function ApprovalCard({ action: initial }: { action: PendingAction }) {
           </div>
         </div>
       )}
-      <div className="mt-2.5 flex justify-end gap-2">
-        <Button size="sm" variant="ghost" disabled={decide.isPending} onClick={() => decide.mutate("cancel")}>
-          {t("approval.decline")}
+      <div className="mt-3 flex flex-col gap-2">
+        <Button className="h-14 w-full" loading={decide.isPending && decide.variables === "approve"} disabled={decide.isPending} onClick={() => decide.mutate("approve")}>
+          {WORDS.allow}
         </Button>
-        <Button size="sm" variant="danger" loading={decide.isPending && decide.variables === "approve"} disabled={decide.isPending} onClick={() => decide.mutate("approve")}>
-          {t("approval.approve")}
+        <Button variant="outline" className="h-14 w-full" disabled={decide.isPending} onClick={() => decide.mutate("cancel")}>
+          {WORDS.deny}
         </Button>
       </div>
     </div>

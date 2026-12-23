@@ -1,3 +1,5 @@
+import { OUR_COMMANDS } from "../butler/commands";
+import { useConfirmDelete } from "../butler/ConfirmDelete";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -488,6 +490,7 @@ function SecurityTab() {
     invalidate: [keys.sessions],
     success: t("settings.signedOutOtherSessions"),
   });
+  const confirm = useConfirmDelete();
   useEffect(() => setFormError(change.error instanceof ApiError ? translateApiError(change.error, i18n, change.error.message) : null), [change.error, i18n]);
 
   return (
@@ -544,7 +547,7 @@ function SecurityTab() {
                 </p>
               </div>
               {!s.current && (
-                <Button variant="ghost" size="sm" onClick={() => revoke.mutate(s.id)}>
+                <Button variant="ghost" size="sm" onClick={() => confirm.ask(t("settings.signOut"), () => revoke.mutate(s.id))}>
                   {t("settings.signOut")}
                 </Button>
               )}
@@ -552,7 +555,7 @@ function SecurityTab() {
           ))
         )}
         <div className="flex flex-wrap justify-end gap-2 px-5 py-3">
-          <Button variant="outline" size="sm" onClick={() => revokeOthers.mutate(undefined)} loading={revokeOthers.isPending}>
+          <Button variant="outline" size="sm" onClick={() => confirm.ask(t("settings.signOutOtherSessions"), () => revokeOthers.mutate(undefined))} loading={revokeOthers.isPending}>
             {t("settings.signOutOtherSessions")}
           </Button>
           <Button variant="secondary" size="sm" onClick={() => void logout()}>
@@ -561,8 +564,9 @@ function SecurityTab() {
         </div>
       </Section>
       <p className="px-1 text-xs leading-5 text-fg-subtle">
-        {rich("settings.forgotPasswordHint", { command: <CopyCode>npx create-talorys@latest reset-password</CopyCode> })}
+        {rich("settings.forgotPasswordHint", { command: <CopyCode>{OUR_COMMANDS.resetPassword}</CopyCode> })}
       </p>
+      {confirm.dialog}
       <RemoteAccessCard />
     </>
   );
@@ -622,7 +626,7 @@ function AboutTab({ settings }: { settings: Settings }) {
       </Row>
       <Row label={t("settings.update")} hint={t("settings.updateHint")}>
         <div className="flex justify-end">
-          <CopyCode>npx create-talorys@latest update</CopyCode>
+          <CopyCode>{OUR_COMMANDS.update}</CopyCode>
         </div>
       </Row>
     </Section>

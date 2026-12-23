@@ -1,3 +1,5 @@
+import { Emblem } from "../butler/Emblem";
+import { WORDS } from "../butler/words";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -305,6 +307,12 @@ export default function TasksPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 md:px-8">
+      {!project && (
+        <div className="-mt-2 flex items-center justify-between gap-3 pb-2">
+          <p aria-hidden className="butler-line">{WORDS.tasks}</p>
+          <Emblem size={104} />
+        </div>
+      )}
       <PageHeader
         title={project ? project.name : t("tasks.title")}
         description={project ? project.description || t("tasks.projectTasks") : t("tasks.description")}
@@ -492,12 +500,12 @@ export default function TasksPage() {
                   className="mt-0.5 cursor-pointer text-fg-subtle transition-colors hover:text-accent disabled:opacity-50"
                   aria-label={task.status === "done" ? t("tasks.markNotDone", { title: task.title }) : t("tasks.complete", { title: task.title })}
                 >
-                  {task.status === "done" ? <CheckCircle2 className="h-5 w-5 text-accent" /> : task.status === "in_progress" ? <CircleDot className="h-5 w-5 text-accent" /> : <Circle className="h-5 w-5" />}
+                  {task.status === "done" ? <CheckCircle2 className="h-5 w-5 text-accent" /> : task.status === "in_progress" ? <CircleDot className="h-5 w-5 text-accent" /> : <Circle className={cn("h-5 w-5", overdue ? "butler-overdue" : "")} />}
                 </button>
                 <button type="button" onClick={() => openTask(task)} className="min-w-0 flex-1 cursor-pointer text-left">
                   <p className={cn("text-[15px] leading-6", task.status === "done" && "text-fg-subtle line-through")}>{task.title}</p>
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-subtle">
-                    {task.due_at && <span className={cn("inline-flex items-center gap-1", overdue && "font-medium text-danger")}><CalendarDays className="h-3 w-3" />{overdue ? t("tasks.overdue", { due }) : due}</span>}
+                    {task.due_at && <span className={cn("inline-flex items-center gap-1", overdue && "butler-overdue font-medium")}><CalendarDays className="h-3 w-3" />{overdue ? t("tasks.overdue", { due }) : due}</span>}
                     {projectName(task.project_id) && <span>{projectName(task.project_id)}</span>}
                     {task.description && <span className="max-w-[16rem] truncate">{task.description}</span>}
                   </div>
