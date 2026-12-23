@@ -1,4 +1,5 @@
 import { TalorysAgent as UpstreamAgent } from "../agent/talorys-agent";
+import { ASK_PATH, AskGuard, handleAsk } from "./ask/route";
 import { applySpokenDates, silenceFinished } from "./dates/apply";
 
 /**
@@ -6,6 +7,20 @@ import { applySpokenDates, silenceFinished } from "./dates/apply";
  * so the Durable Object binding, its class and its stored data are unchanged.
  */
 export class TalorysAgent extends UpstreamAgent {
+  private readonly askGuard = new AskGuard();
+
+  /** The ask route has its own token check, so it is answered before the upstream API. */
+  override async onRequest(request: Request): Promise<Response> {
+    const sourceId = ASK_PATH.exec(new URL(request.url).pathname)?.[1];
+    if (sourceId === undefined) return super.onRequest(request);
+    return handleAsk(request, sourceId, {
+      services: this.services,
+      provider: () => this.aiProvider(),
+      sessionSecret: this.env.SESSION_SECRET,
+      guard: this.askGuard,
+    });
+  }
+
   override async runEventDispatcher(...args: Parameters<UpstreamAgent["runEventDispatcher"]>): Promise<void> {
     await super.runEventDispatcher(...args);
     await applySpokenDates(this.services);
