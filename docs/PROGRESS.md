@@ -35,3 +35,4 @@ Format: `YYYY-MM-DD task id: what changed`
 2026-12-24 002: deployed, status check healthy; closed on the user's instruction, spoken test on the iPhone not yet reported
 2026-12-24 003: plan written, not approved
 2026-12-24 003: option D built and tested on feat/ask-butler; not merged or deployed
+2026-12-24 003: merged and deployed, status check healthy; shortcut and lock screen test not yet done

@@ -1,6 +1,6 @@
 # Task 003: Ask Butler
 
-Status: option D approved (open tasks only) and built on `feat/ask-butler`. Not merged or deployed.
+Status: option D approved (open tasks only) and merged and deployed. The shortcut and the lock screen test are still to do.
 Read first: `docs/SHORTCUTS.md`, `docs/BUTLER_ARCHITECTURE.md`, decision 0008.
 
 ## Goal
