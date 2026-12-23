@@ -1,10 +1,16 @@
 # Task 004: Butler theme
 
-Status: plan written, not approved. No code until the user approves it.
+Status: built on `feat/butler-theme`. Not merged or deployed. "Changes at approval" overrides the plan below.
 Design: `../butler-theme` (`THEME.md`, `screens/`, `life.js`, `assets/`). Read only.
 
 ## Goal
 The app looks and reads like Butler. Every page and feature keeps working.
+
+## Changes at approval
+- Dark is the default on every device. Light and System stay in Settings, with a plain light version.
+- Errors and delete buttons lose red but keep an icon and clear words. Every delete asks first, including six that did not.
+- Today's greeting, star and next deadline fit on the first phone screen.
+- No package besides Geist.
 
 ## Approach
 New code and assets go in `apps/web/src/butler/`. It overrides the colour tokens, so most of the 30 or so components that use them need no edit. Upstream files are touched only where markup or words must change.
@@ -82,5 +88,11 @@ Login, Settings and MCP show `npx create-talorys@latest ...`. Running the update
 - Upstream updates will conflict in the files above, mostly the page layouts.
 - Without red, a delete button looks less alarming. Confirmations stay.
 
-## Open questions
-1. **Light mode.** The design is dark only. Proposed: Light and System stay in Settings, with a plain light version using a darker brass for contrast. On a Mac set to light, the app then will not match the pictures.
+## Differences from the design
+- A top bar (name, search, notifications, settings) and, in Chat, the conversation bar stay above each screen.
+- Today keeps the whole dashboard below the first screen.
+- Tasks keeps its tabs, quick add, search and card list. There is no "Add a task by voice" button.
+- Chat shows a time greeting and suggestions; replies are not set as large headlines, and the message box reads "Ask Butler anything…".
+- Approval is a card inside Chat, not a full screen.
+- The line under the star reads "Touch the star to ask".
+- Listening and speaking screens are not built.

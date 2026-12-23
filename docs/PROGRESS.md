@@ -17,6 +17,7 @@ Update this file at the end of every task: tick the box and add one line under L
 - [x] 001 Deploy the fork and send a first note from a Shortcut
 - [x] 002 Spoken deadlines become due dates and reminders
 - [ ] 003 Ask Butler
+- [ ] 004 Butler theme
 
 ## Open questions
 - Does the BRAC Google account allow forwarding or app access? Is there a domain for Cloudflare Email Routing?
@@ -36,3 +37,10 @@ Format: `YYYY-MM-DD task id: what changed`
 2026-12-24 003: plan written, not approved
 2026-12-24 003: option D built and tested on feat/ask-butler; not merged or deployed
 2026-12-24 003: merged and deployed, status check healthy; shortcut and lock screen test not yet done
+2026-12-24 004: theme built on feat/butler-theme; not merged or deployed
+
+## Waiting for me
+- 004: back up, merge `feat/butler-theme`, update (`docs/BUTLER_DEPLOY.md`). Then remove Butler from the Home Screen, add it again, sign in and turn notifications on.
+- 004: on the iPhone, check that tapping the star raises the keyboard.
+- 003: create the "Ask Butler" source and shortcut (`docs/tasks/003-ask-butler.md`).
+- 003: locked-phone test. With the phone locked, "Hey Siri, Ask Butler" must read no task. If it does, switch the source off under Events, Sources.
