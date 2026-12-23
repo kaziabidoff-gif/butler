@@ -4,16 +4,16 @@ import {
   Bell,
   Brain,
   CalendarClock,
-  CheckSquare,
+  Ellipsis,
   FolderKanban,
-  House,
-  LayoutGrid,
+  List,
   LogOut,
   type LucideIcon,
   MessageSquare,
   NotebookPen,
   Search,
   Settings,
+  Sparkle,
   Webhook,
 } from "lucide-react";
 import { CommandPalette } from "./CommandPalette";
@@ -26,6 +26,7 @@ import { usePageTitle } from "../hooks/pageTitle";
 import { useSession } from "../hooks/session";
 import { useNotifications, useSettings } from "../hooks/queries";
 import { cn } from "../lib/utils";
+import { brand } from "../butler/brand";
 import { type MessageKey, useI18n } from "../lib/i18n";
 
 type NavKey = Extract<MessageKey, `nav.${string}`>;
@@ -40,11 +41,11 @@ interface NavItem {
 }
 
 const NAV: readonly NavItem[] = [
-  { to: "/today", label: "nav.today", icon: House, group: "primary", mobilePrimary: true },
+  { to: "/today", label: "nav.today", icon: Sparkle, group: "primary", mobilePrimary: true },
   { to: "/chat", label: "nav.chat", icon: MessageSquare, group: "primary", mobilePrimary: true },
-  { to: "/tasks", label: "nav.tasks", icon: CheckSquare, group: "workspace", mobilePrimary: true },
+  { to: "/tasks", label: "nav.tasks", icon: List, group: "workspace", mobilePrimary: true },
   { to: "/projects", label: "nav.projects", icon: FolderKanban, group: "workspace" },
-  { to: "/notes", label: "nav.notes", icon: NotebookPen, group: "workspace", mobilePrimary: true },
+  { to: "/notes", label: "nav.notes", icon: NotebookPen, group: "workspace" },
   { to: "/memory", label: "nav.memory", icon: Brain, group: "automate" },
   { to: "/automations", label: "nav.automations", mobileLabel: "nav.automationsShort", icon: CalendarClock, group: "automate" },
   { to: "/events", label: "nav.events", icon: Webhook, group: "automate" },
@@ -89,13 +90,14 @@ export function AppShell() {
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
   }, [navigate]);
   const unread = notifications.data?.unread ?? 0;
-  const agentName = settings.data?.agentName ?? "Talorys";
+  const agentName = brand(settings.data?.agentName ?? "Butler");
   const isChat = location.pathname.startsWith("/chat");
   // Chat titles itself after the open conversation.
   const section = location.pathname.startsWith("/settings") ? "nav.settings" : NAV.find((n) => location.pathname.startsWith(n.to))?.label;
   usePageTitle(isChat || !section ? null : t(section));
 
-  const mobilePrimaryItems = NAV.filter((item) => item.mobilePrimary);
+  // The theme's phone order is Today, Tasks, Chat; the sidebar keeps its own.
+  const mobilePrimaryItems = ["/today", "/tasks", "/chat"].flatMap((to) => NAV.filter((item) => item.to === to));
   const mobileMoreItems = NAV.filter((item) => !item.mobilePrimary);
   const moreActive =
     mobileMoreItems.some((item) => location.pathname.startsWith(item.to)) || location.pathname.startsWith("/settings");
@@ -195,7 +197,7 @@ export function AppShell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-surface/80 px-4 backdrop-blur md:hidden">
+        <header className="flex h-14 shrink-0 items-center justify-between bg-bg px-4 md:hidden">
           <div className="flex items-center gap-2">
             <Logo className="h-6 w-6" />
             <span className="font-semibold tracking-tight">{agentName}</span>
@@ -225,14 +227,14 @@ export function AppShell() {
         {/* Mobile bottom navigation (5 thumb-friendly slots) */}
         <nav
           aria-label={t("nav.main")}
-          className="mobile-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+          className="mobile-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
         >
           {mobilePrimaryItems.map(({ to, label, mobileLabel, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
               className={({ isActive }) =>
-                cn("flex flex-col items-center gap-1 py-2 text-[11px] font-medium transition-colors", isActive ? "text-accent" : "text-fg-subtle")
+                cn("flex flex-col items-center gap-1 py-2 text-[13px] font-medium transition-colors", isActive ? "butler-brass" : "text-fg-muted")
               }
             >
               <Icon className="h-5 w-5" />
@@ -244,11 +246,11 @@ export function AppShell() {
             onClick={() => setMoreOpen(true)}
             aria-expanded={moreOpen}
             className={cn(
-              "flex cursor-pointer flex-col items-center gap-1 py-2 text-[11px] font-medium transition-colors",
-              moreActive || moreOpen ? "text-accent" : "text-fg-subtle",
+              "flex cursor-pointer flex-col items-center gap-1 py-2 text-[13px] font-medium transition-colors",
+              moreActive || moreOpen ? "butler-brass" : "text-fg-muted",
             )}
           >
-            <LayoutGrid className="h-5 w-5" />
+            <Ellipsis className="h-5 w-5" />
             <span className="truncate">{t("nav.more")}</span>
           </button>
         </nav>

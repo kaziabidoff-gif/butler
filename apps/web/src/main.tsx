@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router";
 import "./styles/index.css";
+import "./butler/theme.css";
+import { preferDarkOnce } from "./butler/darkDefault";
 import { initTheme } from "./lib/theme";
 import { initLanguage } from "./lib/i18n";
 import { App } from "./App";
@@ -12,6 +14,7 @@ import { ApiError } from "./lib/api";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { reloadForNewVersion } from "./lib/chunkErrors";
 
+preferDarkOnce(typeof localStorage === "undefined" ? undefined : localStorage);
 initTheme();
 initLanguage();
 

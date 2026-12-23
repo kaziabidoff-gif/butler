@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Check, ChevronDown, Copy, Loader2, X } from "lucide-react";
+import { Check, ChevronDown, Copy, Loader2, TriangleAlert, X } from "lucide-react";
 import { cn, copyText } from "../../lib/utils";
 import { useI18n } from "../../lib/i18n";
 import { translateApiError } from "../../lib/i18n/errors";
@@ -21,11 +21,11 @@ type Variant = "primary" | "secondary" | "ghost" | "danger" | "outline";
 type Size = "sm" | "md" | "icon";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-accent text-accent-fg hover:opacity-90 shadow-sm disabled:bg-muted disabled:text-fg-subtle disabled:opacity-100 disabled:shadow-none",
+  primary: "butler-main hover:opacity-90 shadow-sm disabled:bg-muted disabled:text-fg-subtle disabled:opacity-100 disabled:shadow-none",
   secondary: "bg-muted text-fg hover:bg-border",
   ghost: "text-fg-muted hover:bg-muted hover:text-fg",
   outline: "border border-border bg-surface text-fg hover:bg-subtle",
-  danger: "bg-danger text-white hover:opacity-90",
+  danger: "border-2 border-fg bg-transparent text-fg hover:bg-muted",
 };
 const sizes: Record<Size, string> = {
   sm: "h-8 px-3 text-sm gap-1.5",
@@ -49,7 +49,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex shrink-0 cursor-pointer items-center rounded-lg font-medium transition-colors disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full font-medium transition-colors disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
         variants[variant],
         sizes[size],
         className,
@@ -158,8 +158,11 @@ export function ErrorNotice({ error, onRetry, onDismiss }: { error: unknown; onR
   const { t } = i18n;
   const message = translateApiError(error, i18n, t("common.somethingWentWrong"));
   return (
-    <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">
-      <span>{message}</span>
+    <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border-2 border-fg bg-danger-soft px-4 py-3 text-sm text-danger">
+      <span className="flex min-w-0 items-start gap-2">
+        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        {message}
+      </span>
       {(onRetry || onDismiss) && (
         <div className="flex shrink-0 items-center gap-3">
           {onRetry && (
@@ -353,6 +356,7 @@ export function ConfirmDialog({
             {t("common.cancel")}
           </Button>
           <Button variant="danger" onClick={onConfirm} loading={loading}>
+            {!loading && <TriangleAlert className="h-4 w-4" aria-hidden />}
             {confirmLabel ?? t("common.delete")}
           </Button>
         </>
