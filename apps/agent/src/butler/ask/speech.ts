@@ -1,5 +1,4 @@
-/** How every spoken reply addresses the owner. */
-export const OWNER_TITLE = "Mr. Fool";
+import { OWNER_TITLE } from "@talorys/shared";
 
 const MAX_SPOKEN = 400;
 const TITLE_ANYWHERE = /\bmr\.?\s*fool(?:['’]s)?[,.!]?/gi;
@@ -25,3 +24,5 @@ export function speakable(text: string): string {
   }
   return `${OWNER_TITLE}. ${body}`;
 }
+
+export { OWNER_TITLE };
