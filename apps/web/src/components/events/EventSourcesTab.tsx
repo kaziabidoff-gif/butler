@@ -1,3 +1,4 @@
+import { brand } from "../../butler/brand";
 import { useState } from "react";
 import { EVENT_LIMITS, EVENT_SOURCE_TYPES, type EventSource, type EventSourceType } from "@talorys/shared";
 import { BookOpen, CheckCircle2, Copy, KeyRound, Pencil, Plus, Send, Trash2, Webhook } from "lucide-react";
@@ -507,7 +508,7 @@ Request Body (JSON):
 
   return (
     <Dialog open={!!source} onClose={onClose} title={`${t("events.sourceSetupGuide")} — ${source.name}`} wide footer={<Button variant="secondary" onClick={onClose}>{t("common.close")}</Button>}>
-      <pre className="overflow-auto rounded-lg border border-border bg-subtle p-3 font-mono text-xs leading-5 text-fg">{snippet}</pre>
+      <pre className="overflow-auto rounded-lg border border-border bg-subtle p-3 font-mono text-xs leading-5 text-fg">{brand(snippet).replace("talorys_event", "butler_event").replace('"project": "talorys"', '"project": "butler"')}</pre>
     </Dialog>
   );
 }

@@ -29,7 +29,7 @@ export function BackupDownload() {
     try {
       const parts = await downloadBackup(controller.signal);
       if (controller.signal.aborted) return;
-      if (parts?.length === 1) downloadJson(parts[0]!, "talorys-backup.json");
+      if (parts?.length === 1) downloadJson(parts[0]!, "butler-backup.json");
       else setFiles(parts);
     } catch (error) {
       if (!controller.signal.aborted) toast(errorMessage(error, t("common.somethingWentWrong")), "error");
@@ -46,14 +46,14 @@ export function BackupDownload() {
       {files === null ? (
         <div role="alert" className="text-sm text-danger">
           {t("settings.backupIndivisible")}{" "}
-          <a className="underline" href="/api/export" download="talorys-archive.json">{t("settings.downloadArchive")}</a>
+          <a className="underline" href="/api/export" download="butler-archive.json">{t("settings.downloadArchive")}</a>
         </div>
       ) : files.length > 0 && (
         <>
           <p role="status" className="text-sm text-fg-muted">{t("settings.backupParts")}</p>
           {files.map((file, i) => {
             const part = String(i + 1).padStart(String(files.length).length, "0");
-            const name = `talorys-backup-${part}-of-${files.length}.json`;
+            const name = `butler-backup-${part}-of-${files.length}.json`;
             return <Button key={name} variant="outline" className="w-full" onClick={() => downloadJson(file, name)}>{name}</Button>;
           })}
         </>

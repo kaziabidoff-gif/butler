@@ -1,4 +1,4 @@
-// Talorys service worker. It only shows notifications: nothing is cached, so the
+// Butler service worker. It only shows notifications: nothing is cached, so the
 // app always loads fresh from the network. Payloads arrive encrypted end to end (RFC 8291).
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -25,7 +25,7 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : "" };
   }
-  const title = typeof data.title === "string" && data.title ? data.title : "Talorys";
+  const title = typeof data.title === "string" && data.title ? data.title : "Butler";
   // Every push must show a notification; browsers revoke permission from silent pushes.
   event.waitUntil(
     self.registration.showNotification(title, {

@@ -84,7 +84,7 @@ export class TalorysOAuthProvider implements OAuthClientProvider {
 
   get clientMetadata(): OAuthClientMetadata {
     return {
-      client_name: "Talorys",
+      client_name: "Butler",
       client_uri: "https://github.com/rociiu/talorys",
       software_id: "talorys",
       software_version: TALORYS_VERSION,

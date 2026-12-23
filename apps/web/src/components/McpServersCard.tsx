@@ -1,3 +1,4 @@
+import { OUR_COMMANDS } from "../butler/commands";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -188,7 +189,7 @@ function AddServerForm({ credentialsAvailable, onDone }: { credentialsAvailable:
       )}
       {blocked && (
         <p className="text-xs leading-5 text-warning">
-          {rich("mcp.credentialsUnavailable", { command: <code>npx create-talorys update</code> })}
+          {rich("mcp.credentialsUnavailable", { command: <code>{OUR_COMMANDS.update}</code> })}
         </p>
       )}
       <div className="flex justify-end gap-2">
