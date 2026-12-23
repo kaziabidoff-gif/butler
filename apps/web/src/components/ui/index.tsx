@@ -24,7 +24,7 @@ const variants: Record<Variant, string> = {
   primary: "butler-main hover:opacity-90 shadow-sm disabled:bg-muted disabled:text-fg-subtle disabled:opacity-100 disabled:shadow-none",
   secondary: "bg-muted text-fg hover:bg-border",
   ghost: "text-fg-muted hover:bg-muted hover:text-fg",
-  outline: "border border-border bg-surface text-fg hover:bg-subtle",
+  outline: "border border-border-strong bg-surface text-fg hover:bg-subtle",
   danger: "border-2 border-fg bg-transparent text-fg hover:bg-muted",
 };
 const sizes: Record<Size, string> = {

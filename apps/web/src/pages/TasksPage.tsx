@@ -1,3 +1,4 @@
+import { deadlineLabel, nextDeadline } from "../butler/deadline";
 import { Emblem } from "../butler/Emblem";
 import { WORDS } from "../butler/words";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
@@ -303,21 +304,26 @@ export default function TasksPage() {
   const hasAnyTasks = data ? data.counts.open > 0 || data.counts.completed > 0 : false;
   const projectName = (id: string | null) => projects.data?.find((p) => p.id === id)?.name;
   const now = Date.now();
+  const next = nextDeadline(list, now);
   const showQuickMeta = quickFocused || quick.trim().length > 0 || quickPriority !== "medium" || quickDue !== defaultDueForTab(tab);
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8 md:px-8">
-      {!project && (
-        <div className="-mt-2 flex items-center justify-between gap-3 pb-2">
-          <p aria-hidden className="butler-line">{WORDS.tasks}</p>
-          <Emblem size={104} />
+      {project ? (
+        <PageHeader
+          title={project.name}
+          description={project.description || t("tasks.projectTasks")}
+          actions={<Link to={`/projects/${project.id}`} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border-strong bg-surface px-3 text-sm font-medium hover:bg-subtle">{t("tasks.viewProject")} <ArrowUpRight className="h-4 w-4" /></Link>}
+        />
+      ) : (
+        <div className="-mt-2 pb-5">
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="butler-line">{WORDS.tasks}<span className="sr-only"> {t("tasks.title")}</span></h1>
+            <Emblem size={104} />
+          </div>
+          <p className="text-sm leading-6 text-fg-muted">{t("tasks.description")}</p>
         </div>
       )}
-      <PageHeader
-        title={project ? project.name : t("tasks.title")}
-        description={project ? project.description || t("tasks.projectTasks") : t("tasks.description")}
-        actions={project ? <Link to={`/projects/${project.id}`} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-sm font-medium hover:bg-subtle">{t("tasks.viewProject")} <ArrowUpRight className="h-4 w-4" /></Link> : undefined}
-      />
 
       {projectId && (
         <div className="mb-4 flex items-center justify-between gap-3 rounded-lg bg-subtle px-3 py-2 text-sm">
@@ -490,7 +496,8 @@ export default function TasksPage() {
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
           {list.map((task) => {
             const overdue = task.status !== "done" && task.due_at && Date.parse(task.due_at) < now;
-            const due = task.due_at ? formatDue(task.due_at, tz, i18n.locale) : "";
+            const isNext = task.id === next?.id;
+            const due = !task.due_at ? "" : isNext ? deadlineLabel(task.due_at, now, tz, i18n.locale) : formatDue(task.due_at, tz, i18n.locale);
             return (
               <li key={task.id} className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-subtle">
                 <button
@@ -505,7 +512,7 @@ export default function TasksPage() {
                 <button type="button" onClick={() => openTask(task)} className="min-w-0 flex-1 cursor-pointer text-left">
                   <p className={cn("text-[15px] leading-6", task.status === "done" && "text-fg-subtle line-through")}>{task.title}</p>
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-subtle">
-                    {task.due_at && <span className={cn("inline-flex items-center gap-1", overdue && "butler-overdue font-medium")}><CalendarDays className="h-3 w-3" />{overdue ? t("tasks.overdue", { due }) : due}</span>}
+                    {task.due_at && <span className={cn("inline-flex items-center gap-1", overdue && "butler-overdue font-medium", isNext && "butler-brass")}><CalendarDays className="h-3 w-3" />{overdue ? t("tasks.overdue", { due }) : due}</span>}
                     {projectName(task.project_id) && <span>{projectName(task.project_id)}</span>}
                     {task.description && <span className="max-w-[16rem] truncate">{task.description}</span>}
                   </div>
