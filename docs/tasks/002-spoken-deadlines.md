@@ -1,6 +1,6 @@
 # Task 002: Spoken deadlines become due dates and reminders
 
-Status: plan proposed, not approved. No code until the user approves it.
+Status: option D approved and built on `feat/spoken-deadlines`. Not deployed.
 Phase 2 work. Read first: `docs/SHORTCUTS.md` (payload), `docs/BUTLER_ARCHITECTURE.md`.
 
 ## Goal
@@ -27,15 +27,22 @@ Phase 2 work. Read first: `docs/SHORTCUTS.md` (payload), `docs/BUTLER_ARCHITECTU
 
 Inside D: a small parser of our own, or the `chrono-node` library. Recommended: our own, because the phrase list is short, we control false matches, and it adds no dependency. Switch to `chrono-node` if real notes outgrow it.
 
-## Defaults (change any of these)
-- Phrases: today, tonight, tomorrow, a weekday, "next <weekday>", "in N days/weeks", "5 January", "January 5", each with an optional time such as "at 3pm".
-- A date counts only after "due", "by", "before" or "on", or as the last words of the note.
-- "Friday" is the next Friday, including today. "next Friday" is the one after that.
-- No time given: due 23:59.
-- Reminder at 18:00 the day before. If that has passed, 09:00 on the day. If that has passed too, 1 hour before the due time. Otherwise none.
-- The title stays as spoken.
-- A push confirms what was set, so a wrong date is seen at once.
-- A reminder for a finished task is switched off, not deleted.
+## Rules as approved
+- Phrases: today, tonight, tomorrow, a weekday, "next Friday", "in 3 days", "in 2 weeks", "5 January", "January 5th", number-only dates (day first), each with an optional time such as "at 5 pm".
+- A date counts only after "due", "by", "before" or "on", or when it ends the note.
+- "Friday" is the next Friday, including today. "next Friday" is the one after that. A date without a year means the next one.
+- No time given: due 23:59, in the time zone set in the app (Asia/Dhaka).
+- Reminder at 18:00 the day before; if passed, 09:00 on the due day; if passed, 1 hour before. If all have passed, the date is set without a reminder and the push says so.
+- The title stays as spoken. The push shows the full result.
+- The same event never gets a second reminder.
+- The reminder of a finished task is switched off, not deleted.
+
+## Known limits (the note stays undated, or the push shows what was set)
+- Numbers in words ("in three days"), short month names ("5 Jan"), "next week" and Bangla are not read.
+- "at 5" without am or pm is not read as a time.
+- "on Sunday's class" is not read as a date.
+- If the app restarts between setting the date and creating the reminder, that note gets no reminder. This favours never creating two.
+- "Run now" on a reminder ignores whether its task is finished.
 
 ## How it hooks in
 `apps/agent/src/butler/agent.ts` defines `ButlerAgent extends TalorysAgent`. It overrides `runEventDispatcher`: run the upstream method, then date the tasks that `capture.note` events just created. One upstream line changes, in `apps/agent/src/index.ts`, to export `ButlerAgent as TalorysAgent`. The exported name stays, so the Durable Object and its data stay.
@@ -53,7 +60,7 @@ Each code step starts with a failing test.
 5. `butler/agent.ts` and the export line. Test from a posted event to task, date and reminder.
 6. Switch off the reminder of a finished task when it comes due (override `runAutomation`), with a test.
 7. Run typecheck, lint and test.
-8. YOU: deploy from the fork: `npm run build -w create-talorys`, then `node packages/create-talorys/dist/cli.js update --dir ../butler-deploy`. The installer writes to that folder. Never use `npx create-talorys@latest update`: it installs upstream's code and drops ours.
+8. YOU: approve, then deploy by following `docs/BUTLER_DEPLOY.md`.
 9. YOU: say "report due Friday". Check the date on the task and the confirmation push.
 
 ## Done when
@@ -62,7 +69,3 @@ Each code step starts with a failing test.
 
 ## Not in this task
 Bangla, repeating deadlines, editing the title, Apple Reminders mirror (phase 6), showing the reminder on the task screen.
-
-## Open questions
-- Is a reminder at 18:00 the day before right?
-- Should "next Friday" mean the coming Friday instead?

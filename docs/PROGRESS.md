@@ -15,6 +15,7 @@ Update this file at the end of every task: tick the box and add one line under L
 
 ## Tasks
 - [x] 001 Deploy the fork and send a first note from a Shortcut
+- [ ] 002 Spoken deadlines become due dates and reminders
 
 ## Open questions
 - Does the BRAC Google account allow forwarding or app access? Is there a domain for Cloudflare Email Routing?
@@ -29,3 +30,4 @@ Format: `YYYY-MM-DD task id: what changed`
 2026-12-24 001: fork deployed with the fork's installer; install folder is ../butler-deploy
 2026-12-24 001: iPhone shortcut "Butler Note" runs from Siri, returns accepted: true and the task appears; Mac post (step 11) still open
 2026-12-24 001: step 11 done, the same shortcut synced to the Mac through iCloud and returned accepted: true; task 001 closed
+2026-12-24 002: built and tested on feat/spoken-deadlines; not deployed
