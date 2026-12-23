@@ -3,8 +3,8 @@
 Update this file at the end of every task: tick the box and add one line under Log.
 
 ## Phases
-- [ ] 0 Deploy the fork
-- [ ] 1 Capture from Shortcuts
+- [x] 0 Deploy the fork
+- [x] 1 Capture from Shortcuts
 - [ ] 2 Tasks, brief and approvals
 - [ ] 3 Model router
 - [ ] 4 Mail to tasks
@@ -26,3 +26,5 @@ Update this file at the end of every task: tick the box and add one line under L
 ## Log
 Format: `YYYY-MM-DD task id: what changed`
 2026-12-24 001: fork pinned at 957e72d; install, typecheck and tests pass (Node 25.9.0); payload fields written to SHORTCUTS.md
+2026-12-24 001: fork deployed with the fork's installer; install folder is ../butler-deploy
+2026-12-24 001: iPhone shortcut "Butler Note" runs from Siri, returns accepted: true and the task appears; Mac post (step 11) still open

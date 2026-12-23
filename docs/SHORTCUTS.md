@@ -58,3 +58,13 @@ An accepted event does not become a task by itself. A rule under Events, Rules m
 ## Setup log
 
 Record each device, shortcut and date here.
+
+| Date | Device | Shortcut | Result |
+| --- | --- | --- | --- |
+| 2026-12-24 | iPhone (iOS 27) | Butler Note (listed above as Add to Butler) | Runs from Siri, returns `accepted: true`, task appears in Tasks |
+
+## Troubleshooting
+
+- **400 while setting up:** fixed by redoing the request settings in Get Contents of URL.
+- **UNAUTHORIZED:** fixed by rotating the credential on the event source, then pasting a fresh URL and token. Tokens start with `tev_`.
+- **Building from a description:** iOS 27 can build and edit the shortcut from a description. Never put the real token in the description.
