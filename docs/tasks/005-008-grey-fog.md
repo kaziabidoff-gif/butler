@@ -2,6 +2,7 @@
 
 Branch `feat/grey-fog`, from `main` (which has the theme). Order: 005, 008, 006, 007.
 Approved in advance. No merge, deploy or push. No new packages. Tests first.
+Status: built 2026-12-24, not merged or deployed.
 
 ## 005 Rename the app to "Grey Fog"
 - One constant, `APP_NAME` in `packages/shared/src/butler/app.ts`. `index.html`, the manifest
@@ -36,3 +37,12 @@ Approved in advance. No merge, deploy or push. No new packages. Tests first.
 ## Done when
 Typecheck, lint and tests pass after each task, the installer builds, and phone screenshots of
 login, Today, Listening and Speaking are in `docs/screenshots/007/`.
+
+## As built
+- Heartbeat: the old one did run in a phone-size browser, but the glow grew 3.5% at most
+  and some gaps were 8 to 11 seconds. Now every 3 to 6 seconds, up to 14%.
+- Typing, processor slowed 4 times (headless Chrome, 120 keys, two rounds): median key to paint
+  13 to 15 ms with the glint, 11 to 13 ms without; 95th percentile 23 to 27 ms against 13 to 16 ms.
+- Recordings are turned into 16 kHz mono WAV in the app, so every device sends one format.
+- The voice screen shows the answer as text, without the design's separate task rows.
+- The heads-up leaves out a task due later tonight: it is neither tomorrow's nor overdue yet.

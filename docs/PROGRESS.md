@@ -18,6 +18,10 @@ Update this file at the end of every task: tick the box and add one line under L
 - [x] 002 Spoken deadlines become due dates and reminders
 - [ ] 003 Ask Butler
 - [ ] 004 Butler theme
+- [ ] 005 Rename to Grey Fog
+- [ ] 006 Evening heads-up
+- [ ] 007 Talk to the star
+- [ ] 008 A living emblem
 
 ## Open questions
 - Does the BRAC Google account allow forwarding or app access? Is there a domain for Cloudflare Email Routing?
@@ -38,10 +42,14 @@ Format: `YYYY-MM-DD task id: what changed`
 2026-12-24 003: option D built and tested on feat/ask-butler; not merged or deployed
 2026-12-24 003: merged and deployed, status check healthy; shortcut and lock screen test not yet done
 2026-12-24 004: theme built on feat/butler-theme; not merged or deployed
+2026-12-24 005 to 008: built and tested on feat/grey-fog; not merged or deployed
 
 ## Waiting for me
-- 004: back up, merge `feat/butler-theme`, update (`docs/BUTLER_DEPLOY.md`). Then remove Butler from the Home Screen, add it again, sign in and turn notifications on.
-- 004: on the iPhone, check that tapping the star raises the keyboard.
+- 004 to 008: back up, merge `feat/grey-fog`, update (`docs/BUTLER_DEPLOY.md`). Then remove the app from the Home Screen, add it again (that picks up the name Grey Fog), sign in and turn notifications on.
+- 006: the evening push shows task names on the lock screen. If nobody should see them: iPhone Settings, Notifications, Grey Fog, Show Previews, When Unlocked.
+- 006: after 21:00 on an evening with a task due tomorrow, check the push arrives once.
+- 007: on the iPhone, from the Home Screen app: tap the star and allow the microphone; ask "What is due this week?"; check you hear the answer (try with the silent switch on and off); check the orange microphone dot goes away after Done, after Cancel and after leaving the app; try it in flight mode; try "Type instead".
+- 008: on the iPhone, check the heartbeat on Today is easy to see, typing in Chat feels as fast as before, and nothing moves with Reduce Motion on.
 - 003: create the "Ask Butler" source and shortcut (`docs/tasks/003-ask-butler.md`).
 - 003: locked-phone test. With the phone locked, "Hey Siri, Ask Butler" must read no task. If it does, switch the source off under Events, Sources.
 - Browser tests (`npm run test:e2e`) were not run: they create a local secrets file, `apps/agent/.dev.vars`. Some expect the old words and layout, so expect failures. Say if they should be run and updated.
