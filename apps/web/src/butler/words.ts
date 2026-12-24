@@ -14,7 +14,5 @@ export const WORDS = {
   deny: "Deny",
   finding: "Finding your answer",
   answering: "Answering",
-  speak: "Speak.",
-  fog: "The fog stirs.",
   noUndo: "This can't be undone.",
 };

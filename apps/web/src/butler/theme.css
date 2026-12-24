@@ -146,6 +146,36 @@ p.text-danger::before {
   opacity: 0;
   border: 2px solid #dec48f;
 }
+/* The conversation's three states, told apart even when nothing moves. */
+.butler-orb .butler-state {
+  position: absolute;
+  inset: 1%;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+}
+/* Listening: a whole ring. */
+.butler-talk[data-phase="listening"] .butler-state {
+  border: 2px solid #dec48f;
+  opacity: 0.8;
+}
+/* Thinking: a broken ring, and the star itself dims while the symbols search. */
+.butler-talk[data-phase="thinking"] .butler-state {
+  border: 2px dashed #dec48f;
+  opacity: 0.6;
+}
+.butler-talk[data-phase="thinking"] .butler-art {
+  opacity: 0.55;
+}
+/* Speaking: a heavy double ring. */
+.butler-talk[data-phase="speaking"] .butler-state {
+  border: 6px double #dec48f;
+  opacity: 1;
+}
+.butler-talk[data-phase="ended"] .butler-art,
+.butler-talk[data-phase="error"] .butler-art {
+  opacity: 0.4;
+}
 /* The top bar's star: a soft glow only, so it stays crisp at 24px. */
 .butler-small {
   --emblem: 24px;

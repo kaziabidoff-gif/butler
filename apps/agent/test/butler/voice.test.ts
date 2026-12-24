@@ -144,8 +144,7 @@ describe("talking to the star", () => {
   });
 });
 
-const HOUR = 3_600_000;
-/** Noon two days from now in the owner's timezone would be fragile; tests use UTC. */
+/** Noon UTC, so many days from today. */
 const inDays = (days: number) => {
   const d = new Date();
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + days, 12)).toISOString();
