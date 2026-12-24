@@ -5,7 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Task, TodayEventsSummary, TodayProject, TodaySuggestion } from "@talorys/shared";
 import { AlarmClock, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight, Circle, CircleDot, Flag, FolderKanban, Lightbulb, MessageSquare, Plus, Webhook, X } from "lucide-react";
 import { deadlineLabel, nextDeadline } from "../butler/deadline";
-import { Emblem, Fog } from "../butler/Emblem";
+import { useBurn, useSlideUp } from "../butler/sky/burn";
+import { FlatFog, FlatStar } from "../butler/sky/Sky";
 import { pulse } from "../butler/pulse";
 import { useVoice } from "../butler/talk/Conversation";
 import { TodayConversation } from "../butler/talk/Panels";
@@ -56,6 +57,7 @@ export default function TodayPage() {
       },
     },
   );
+  const slide = useSlideUp<HTMLDivElement>();
   const data = today.data;
   const timezone = data?.timezone ?? settings.data?.timezone ?? "UTC";
   const navigate = useNavigate();
@@ -84,9 +86,9 @@ export default function TodayPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-6 pt-4 sm:px-6 md:px-8 md:py-8">
-      <section className="butler-hero -mx-4 sm:-mx-6 md:-mx-8">
-        <Fog />
+    <div ref={slide} className="butler-today mx-auto w-full max-w-6xl px-4 pb-6 pt-4 sm:px-6 md:px-8 md:py-8">
+      <section className="butler-hero -mx-4 sm:-mx-6 md:-mx-8 lg:mx-0">
+        <FlatFog />
         <h1 className="butler-line relative z-10">{WORDS.todayFirst}<br />{WORDS.todaySecond}</h1>
         {conversation.talk ? (
           <TodayConversation
@@ -98,8 +100,8 @@ export default function TodayPage() {
         ) : (
           <>
             {/* Started straight from the tap: iPhone allows the microphone's sound and speech only then. */}
-            <button type="button" onPointerDown={() => pulse("press")} onClick={conversation.start} aria-label={t("today.ask")} className="relative cursor-pointer rounded-full">
-              <Emblem rank={2} mode="rest" />
+            <button type="button" onPointerDown={() => pulse("press")} onClick={conversation.start} aria-label={t("today.ask")} data-star-seat className="butler-seat relative cursor-pointer rounded-full">
+              <FlatStar rank={2} mode="rest" />
             </button>
             <p className="relative text-base">{WORDS.star}</p>
           </>
@@ -112,7 +114,8 @@ export default function TodayPage() {
         )}
       </section>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 pt-8">
+      <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 pt-8 lg:pt-0">
         <p className="text-sm text-fg-muted">
           {data
             ? new Intl.DateTimeFormat(i18n.locale, { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${data.local_date}T12:00:00Z`))
@@ -211,6 +214,7 @@ export default function TodayPage() {
           )}
         </div>
       )}
+      </div>
       <TaskEditor task={editing} onClose={() => setEditing(null)} tz={timezone} />
     </div>
   );
@@ -267,9 +271,10 @@ function TaskRow({ task, timezone, projects, onOpen, onComplete, completing, foc
   const { t } = i18n;
   const overdue = !!task.due_at && Date.parse(task.due_at) < Date.now();
   const project = projects.find((item) => item.id === task.project_id);
+  const burn = useBurn();
   return (
-    <li className={cn("group flex items-start gap-3 px-4 transition-colors hover:bg-subtle", focus ? "py-4" : "py-3")}>
-      <button type="button" onClick={onComplete} disabled={completing} className="mt-0.5 shrink-0 cursor-pointer text-fg-subtle transition-colors hover:text-accent disabled:opacity-50" aria-label={t("tasks.complete", { title: task.title })}>
+    <li data-row={task.id} data-kind={overdue ? "late" : undefined} className={cn("group flex items-start gap-3 px-4 transition-colors hover:bg-subtle", focus ? "py-4" : "py-3")}>
+      <button type="button" onClick={(e) => { burn(e.currentTarget.closest("li"), task.title, project?.name); onComplete(); }} disabled={completing} className="mt-0.5 shrink-0 cursor-pointer text-fg-subtle transition-colors hover:text-accent disabled:opacity-50" aria-label={t("tasks.complete", { title: task.title })}>
         {task.status === "in_progress" ? <CircleDot className="h-5 w-5 text-accent" /> : <Circle className="h-5 w-5" />}
       </button>
       <div className="min-w-0 flex-1">

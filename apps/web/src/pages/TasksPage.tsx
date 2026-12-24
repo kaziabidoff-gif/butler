@@ -1,5 +1,6 @@
 import { deadlineLabel, nextDeadline } from "../butler/deadline";
-import { Emblem } from "../butler/Emblem";
+import { useBurn, useSlideUp } from "../butler/sky/burn";
+import { FlatStar } from "../butler/sky/Sky";
 import { WORDS } from "../butler/words";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
@@ -209,6 +210,8 @@ export default function TasksPage() {
     };
   }, [pendingQuickFocus, tab]);
 
+  const burn = useBurn();
+  const slide = useSlideUp<HTMLUListElement>();
   const create = useApiMutation(
     (payload: { title: string; due: QuickDue; priority: TaskPriority }) => {
       const due_at = resolveQuickDueAt(payload.due, tz);
@@ -316,10 +319,10 @@ export default function TasksPage() {
           actions={<Link to={`/projects/${project.id}`} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border-strong bg-surface px-3 text-sm font-medium hover:bg-subtle">{t("tasks.viewProject")} <ArrowUpRight className="h-4 w-4" /></Link>}
         />
       ) : (
-        <div className="-mt-2 pb-5">
+        <div className="butler-tasks-head -mt-2 pb-5">
           <div className="flex items-center justify-between gap-3">
             <h1 className="butler-line">{WORDS.tasks}<span className="sr-only"> {t("tasks.title")}</span></h1>
-            <Emblem size={104} />
+            <FlatStar size={104} />
           </div>
           <p className="text-sm leading-6 text-fg-muted">{t("tasks.description")}</p>
         </div>
@@ -493,16 +496,19 @@ export default function TasksPage() {
           {debouncedSearch ? undefined : offset && total ? t("tasks.emptyPage") : t(EMPTY_KEYS[tab])}
         </EmptyState>
       ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+        <ul ref={slide} className="butler-rows">
           {list.map((task) => {
             const overdue = task.status !== "done" && task.due_at && Date.parse(task.due_at) < now;
             const isNext = task.id === next?.id;
             const due = !task.due_at ? "" : isNext ? deadlineLabel(task.due_at, now, tz, i18n.locale) : formatDue(task.due_at, tz, i18n.locale);
             return (
-              <li key={task.id} className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-subtle">
+              <li key={task.id} data-row={task.id} data-kind={overdue ? "late" : task.status !== "done" && task.due_at && isNext ? "soon" : undefined} className="butler-row flex items-start gap-3 py-3">
                 <button
                   type="button"
-                  onClick={() => toggle.mutate(task)}
+                  onClick={(e) => {
+                    if (task.status !== "done") burn(e.currentTarget.closest("li"), task.title, projectName(task.project_id));
+                    toggle.mutate(task);
+                  }}
                   disabled={toggle.isPending && toggle.variables?.id === task.id}
                   className="mt-0.5 cursor-pointer text-fg-subtle transition-colors hover:text-accent disabled:opacity-50"
                   aria-label={task.status === "done" ? t("tasks.markNotDone", { title: task.title }) : t("tasks.complete", { title: task.title })}

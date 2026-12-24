@@ -3,7 +3,7 @@ import { APP_NAME } from "@talorys/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
 import { OUR_COMMANDS } from "../butler/commands";
-import { Emblem } from "../butler/Emblem";
+import { FlatStar } from "../butler/sky/Sky";
 import { WORDS } from "../butler/words";
 import { Button, CopyCode } from "../components/ui";
 import { api, ApiError } from "../lib/api";
@@ -59,10 +59,12 @@ export function LoginPage({ configured }: { configured: boolean }) {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center overflow-x-hidden bg-bg p-6">
+    <div className="butler-login relative z-10 flex min-h-full items-center justify-center overflow-x-hidden bg-bg p-6">
       <div className="w-full max-w-[360px] animate-slide-up">
         <div className="mb-8 flex flex-col items-center text-center">
-          <Emblem rank={2} mode="rest" size={340} />
+          <div data-star-seat className="butler-login-seat">
+            <FlatStar rank={2} mode="rest" size={340} />
+          </div>
           <p className="-mt-4 mb-3 text-sm font-medium text-fg-muted">{APP_NAME}</p>
           <h1 className="butler-line">{WORDS.login}</h1>
           <p className="mt-2 text-sm text-fg-muted">{t("login.tagline")}</p>

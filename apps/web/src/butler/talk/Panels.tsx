@@ -1,8 +1,8 @@
-/** What goes around the star: the large panel on Today, and the strip on every other page. */
+/** What goes around the star: the large panel on Today, and the caption on every other page. */
 import { useEffect, useState } from "react";
 import { Button } from "../../components/ui";
 import { cn } from "../../lib/utils";
-import { StarPlace, useVoice, useTalkState } from "./Conversation";
+import { Orb, useVoice, useTalkState } from "./Conversation";
 import type { Phase, Timing } from "./talk";
 
 const STATUS: Record<Phase, string> = {
@@ -13,7 +13,7 @@ const STATUS: Record<Phase, string> = {
   ended: "Conversation over",
   error: "Something went wrong",
 };
-/** How long the strip keeps an answer, a goodbye or a problem on screen. */
+/** How long the caption keeps an answer, a goodbye or a problem on screen. */
 const CAPTION_MS = 6000;
 const GOODBYE_MS = 4000;
 
@@ -29,7 +29,7 @@ export function TodayConversation({ onType }: { onType: () => void }) {
   return (
     <div className="relative flex w-full flex-col items-center gap-3 px-7">
       <p role="status" className="butler-brass text-2xl font-medium">{STATUS[phase]}</p>
-      <StarPlace place="large" />
+      <Orb place="large" />
       <div className="relative grid w-full max-w-md grid-cols-2 gap-3">
         {over ? (
           <>
@@ -60,9 +60,9 @@ export function TodayConversation({ onType }: { onType: () => void }) {
   );
 }
 
-/** A row of its own above the tab bar, so the star never covers a button, a field or the keyboard. */
-export function ConversationDock() {
-  const { talk, side, end } = useVoice();
+/** Away from Today: the small star at the top right, and what is being said above the tab bar. */
+export function ConversationCaption() {
+  const { talk, end } = useVoice();
   const { phase, answer, message } = useTalkState(talk);
   const over = phase === "ended" || phase === "error";
   const [faded, setFaded] = useState(false);
@@ -80,17 +80,19 @@ export function ConversationDock() {
   }, [over, phase, end]);
 
   return (
-    <div className={cn("butler-dock flex h-[4.5rem] shrink-0 items-center gap-3 border-t border-border bg-bg px-3", side === "right" && "flex-row-reverse")}>
-      <StarPlace place="dock" />
-      {!over && <Button variant="outline" size="sm" onClick={end}>End</Button>}
-      <div className={cn("min-w-0 flex-1", side === "right" ? "text-right" : "text-left")}>
-        <p role="status" className="butler-brass text-sm font-medium">{STATUS[phase]}</p>
-        {over ? (
-          <p className="line-clamp-2 text-xs leading-4">{message}</p>
-        ) : (
-          answer && <p className={cn("line-clamp-2 text-xs leading-4 transition-opacity duration-700", faded && "opacity-0")}>{answer}</p>
-        )}
+    <>
+      <Orb place="corner" />
+      <div className="butler-caption">
+        <div className="min-w-0 flex-1">
+          <p role="status" className="butler-brass text-sm font-medium">{STATUS[phase]}</p>
+          {over ? (
+            <p className="line-clamp-3 text-base leading-6">{message}</p>
+          ) : (
+            answer && !faded && <p className="line-clamp-3 text-base leading-6">{answer}</p>
+          )}
+        </div>
+        {!over && <Button variant="outline" size="sm" onClick={end}>End</Button>}
       </div>
-    </div>
+    </>
   );
 }

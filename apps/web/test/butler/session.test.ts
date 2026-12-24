@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createSession } from "../../src/butler/talk/session";
 import { createTalk, type TalkDeps } from "../../src/butler/talk/talk";
-import { glideFrom, readSide, saveSide, sideAt } from "../../src/butler/talk/placement";
 
 function setup() {
   const opened: { stop: ReturnType<typeof vi.fn>; mute: ReturnType<typeof vi.fn> }[] = [];
@@ -70,36 +69,5 @@ describe("one conversation for every page", () => {
     expect(s.newTalk).toHaveBeenCalledTimes(2);
     s.session.end();
     expect(s.open()).toBeLessThanOrEqual(1);
-  });
-});
-
-describe("where the small star sits", () => {
-  const store = () => {
-    const kept = new Map<string, string>();
-    return { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
-  };
-
-  it("starts on the right and remembers the side it is dragged to", () => {
-    const s = store();
-    expect(readSide(s)).toBe("right");
-    saveSide(s, "left");
-    expect(readSide(s)).toBe("left");
-  });
-
-  it("works where storage is refused", () => {
-    const refused = { getItem: () => { throw new Error("no"); }, setItem: () => { throw new Error("no"); } };
-    expect(readSide(refused)).toBe("right");
-    expect(() => saveSide(refused, "left")).not.toThrow();
-  });
-
-  it("goes to whichever half it was dropped in", () => {
-    expect(sideAt(100, 390)).toBe("left");
-    expect(sideAt(300, 390)).toBe("right");
-  });
-
-  it("glides from where it was, by transform alone", () => {
-    const from = { left: 50, top: 100, width: 300 };
-    const to = { left: 320, top: 700, width: 60 };
-    expect(glideFrom(from, to)).toEqual([{ transform: "translate(-270px, -600px) scale(5)" }, { transform: "translate(0px, 0px) scale(1)" }]);
   });
 });

@@ -15,4 +15,15 @@ export const WORDS = {
   finding: "Finding your answer",
   answering: "Answering",
   noUndo: "This can't be undone.",
+  more: "Beyond.",
+};
+
+/** The headings of the pages inside More, by their address. */
+export const DEEP_LINES: Record<string, string> = {
+  "/projects": "Your works.",
+  "/notes": "Your words.",
+  "/memory": "What I know of you.",
+  "/automations": "What never sleeps.",
+  "/events": "What came in.",
+  "/settings": "Your law.",
 };

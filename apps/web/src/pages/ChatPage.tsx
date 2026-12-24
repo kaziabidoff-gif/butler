@@ -1,7 +1,7 @@
 import { OWNER_TITLE } from "@talorys/shared";
 import { ChatStar } from "../butler/ChatStar";
 import { useVoice } from "../butler/talk/Conversation";
-import { Emblem } from "../butler/Emblem";
+import { FlatStar } from "../butler/sky/Sky";
 import { pulse } from "../butler/pulse";
 import { WORDS } from "../butler/words";
 import { ConversationList } from "../components/ConversationList";
@@ -260,7 +260,7 @@ export function ChatPage() {
               const shouldShowJump = !atBottom && el.scrollHeight - el.clientHeight > 200;
               setScrolledUp((prev) => (prev === shouldShowJump ? prev : shouldShowJump));
             }}
-            className="scrollbar-thin min-h-0 flex-1 overflow-y-auto"
+            className="butler-thread scrollbar-thin min-h-0 flex-1 overflow-y-auto"
           >
             {showEmpty ? (
               <EmptyChat onPick={(s) => void send(s)} />
@@ -378,7 +378,7 @@ function EmptyChat({ onPick }: { onPick: (s: string) => void }) {
     <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center px-5 py-10 animate-fade-in">
       <div className="flex items-center justify-between gap-3">
         <h2 className="butler-line">{WORDS.chat}</h2>
-        <Emblem size={104} />
+        <FlatStar size={104} />
       </div>
       <h1 className="mt-6 text-3xl font-medium tracking-tight text-fg md:text-4xl">{greeting}, {OWNER_TITLE}.</h1>
       <p className="mt-2 text-lg text-fg-muted">{t("chat.promptQuestion")}</p>

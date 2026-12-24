@@ -5,6 +5,7 @@ import {
   Bell,
   Brain,
   CalendarClock,
+  ChevronLeft,
   Ellipsis,
   FolderKanban,
   List,
@@ -21,9 +22,12 @@ import { CommandPalette } from "./CommandPalette";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { HeaderStar } from "../butler/Emblem";
 import { ConversationProvider } from "../butler/talk/Conversation";
-import { ConversationDock } from "../butler/talk/Panels";
+import { ConversationCaption } from "../butler/talk/Panels";
+import { isDeep } from "../butler/sky/motion";
+import { usePager } from "../butler/sky/pager";
+import { SkySignals } from "../butler/sky/SkySignals";
+import { DEEP_LINES } from "../butler/words";
 import { NotificationCenter } from "./NotificationCenter";
-import { Drawer } from "./ui";
 import { useKeyboardOpenFlag } from "../hooks/keyboard";
 import { usePageTitle } from "../hooks/pageTitle";
 import { useSession } from "../hooks/session";
@@ -64,7 +68,6 @@ export function AppShell() {
   const { logout } = useSession();
   const notifications = useNotifications();
   const [notifOpen, setNotifOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   useKeyboardOpenFlag();
   useEffect(() => {
@@ -93,14 +96,15 @@ export function AppShell() {
   const unread = notifications.data?.unread ?? 0;
   const isChat = location.pathname.startsWith("/chat");
   // Chat titles itself after the open conversation.
-  const section = location.pathname.startsWith("/settings") ? "nav.settings" : NAV.find((n) => location.pathname.startsWith(n.to))?.label;
+  const section = location.pathname.startsWith("/settings") ? "nav.settings" : location.pathname === "/more" ? "nav.more" : NAV.find((n) => location.pathname.startsWith(n.to))?.label;
   usePageTitle(isChat || !section ? null : t(section));
 
   // The theme's phone order is Today, Tasks, Chat; the sidebar keeps its own.
   const mobilePrimaryItems = ["/today", "/tasks", "/chat"].flatMap((to) => NAV.filter((item) => item.to === to));
-  const mobileMoreItems = NAV.filter((item) => !item.mobilePrimary);
-  const moreActive =
-    mobileMoreItems.some((item) => location.pathname.startsWith(item.to)) || location.pathname.startsWith("/settings");
+  const pager = usePager();
+  const deep = isDeep(location.pathname);
+  // Back goes where you came from; a page opened from a link goes to More.
+  const back = () => (location.key === "default" ? navigate("/more") : navigate(-1));
 
   const bell = (
     <button
@@ -130,9 +134,9 @@ export function AppShell() {
           void logout();
         };
         return (
-    <div className="flex h-full" data-conversation={conversation.talk ? "" : undefined} data-docked={docked ? "" : undefined}>
+    <div className="flex h-full" data-conversation={conversation.talk ? "" : undefined} data-docked={docked ? "" : undefined} data-chat={isChat ? "" : undefined}>
       {/* Desktop sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-subtle md:flex">
+      <aside className="butler-side relative z-10 hidden w-60 shrink-0 flex-col border-r border-border bg-subtle md:flex">
         <div className="flex h-14 items-center justify-between px-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <HeaderStar />
@@ -206,9 +210,9 @@ export function AppShell() {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
-        <header className="flex h-14 shrink-0 items-center justify-between bg-bg px-4 md:hidden">
+        <header className="butler-top flex h-14 shrink-0 items-center justify-between bg-bg px-4 md:hidden">
           <div className="flex items-center gap-2">
             <HeaderStar />
             <span className="font-semibold tracking-tight">{APP_NAME}</span>
@@ -229,19 +233,38 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className={cn("min-h-0 flex-1", isChat ? "overflow-hidden" : "overflow-y-auto", !isChat && !docked && "pb-20 md:pb-0")}>
-          <ErrorBoundary resetKey={location.pathname}>
-            <Outlet />
-          </ErrorBoundary>
+        <main
+          {...pager.handlers}
+          className={cn("min-h-0 flex-1", pager.tab !== null && "butler-swipe", isChat ? "overflow-hidden" : "overflow-y-auto overflow-x-hidden", !isChat && "pb-20 md:pb-0")}
+        >
+          <div ref={pager.page} className={isChat ? "h-full" : "min-h-full"}>
+            {deep && (
+              <div className="butler-deep">
+                <button type="button" onClick={back} className="butler-back md:invisible">
+                  <ChevronLeft className="h-5 w-5" aria-hidden />
+                  {section ? t(section) : t("nav.more")}
+                </button>
+                {/* The page keeps its own heading for screen readers; this is the one that is seen. */}
+                {DEEP_LINES[location.pathname] && <p aria-hidden className="butler-line butler-deep-line">{DEEP_LINES[location.pathname]}</p>}
+              </div>
+            )}
+            <div className={cn(isChat && "h-full", DEEP_LINES[location.pathname] && "butler-lined")}>
+              <ErrorBoundary resetKey={location.pathname}>
+                <Outlet />
+              </ErrorBoundary>
+            </div>
+          </div>
         </main>
 
-        {docked && <ConversationDock />}
+        {docked && <ConversationCaption />}
+        <SkySignals />
 
         {/* Mobile bottom navigation (5 thumb-friendly slots) */}
         <nav
           aria-label={t("nav.main")}
           className="mobile-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
         >
+          <span ref={pager.light} aria-hidden className="butler-light" />
           {mobilePrimaryItems.map(({ to, label, mobileLabel, icon: Icon }) => (
             <NavLink
               key={to}
@@ -254,70 +277,15 @@ export function AppShell() {
               <span className="truncate">{t(mobileLabel ?? label)}</span>
             </NavLink>
           ))}
-          <button
-            type="button"
-            onClick={() => setMoreOpen(true)}
-            aria-expanded={moreOpen}
-            className={cn(
-              "flex cursor-pointer flex-col items-center gap-1 py-2 text-[13px] font-medium transition-colors",
-              moreActive || moreOpen ? "butler-brass" : "text-fg-muted",
-            )}
+          <NavLink
+            to="/more"
+            className={cn("flex flex-col items-center gap-1 py-2 text-[13px] font-medium transition-colors", pager.at === 3 ? "butler-brass" : "text-fg-muted")}
           >
             <Ellipsis className="h-5 w-5" />
             <span className="truncate">{t("nav.more")}</span>
-          </button>
+          </NavLink>
         </nav>
       </div>
-
-      <Drawer open={moreOpen} onClose={() => setMoreOpen(false)} title={t("nav.more")} side="bottom">
-        <div className="grid grid-cols-2 gap-2">
-          {mobileMoreItems.map(({ to, label, icon: Icon }) => {
-            const active = location.pathname.startsWith(to);
-            return (
-              <NavLink
-                key={to}
-                to={to}
-                onClick={() => setMoreOpen(false)}
-                className={cn(
-                  "flex items-center gap-3 rounded-xl border px-3.5 py-3 text-sm font-medium transition-colors",
-                  active
-                    ? "border-accent/40 bg-accent-soft text-accent"
-                    : "border-border bg-bg text-fg hover:bg-subtle",
-                )}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{t(label)}</span>
-              </NavLink>
-            );
-          })}
-          <NavLink
-            to="/settings"
-            onClick={() => setMoreOpen(false)}
-            className={({ isActive }) =>
-              cn(
-                "flex items-center gap-3 rounded-xl border px-3.5 py-3 text-sm font-medium transition-colors",
-                isActive
-                  ? "border-accent/40 bg-accent-soft text-accent"
-                  : "border-border bg-bg text-fg hover:bg-subtle",
-              )
-            }
-          >
-            <Settings className="h-4 w-4 shrink-0" />
-            <span className="truncate">{t("nav.settings")}</span>
-          </NavLink>
-          <button
-            type="button"
-            onClick={() => {
-              setMoreOpen(false);
-              lock();
-            }}
-            className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-bg px-3.5 py-3 text-sm font-medium text-fg-muted transition-colors hover:bg-subtle hover:text-fg"
-          >
-            <LogOut className="h-4 w-4 shrink-0" />
-            <span className="truncate">{t("nav.lock")}</span>
-          </button>
-        </div>
-      </Drawer>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <NotificationCenter open={notifOpen} onClose={() => setNotifOpen(false)} />
