@@ -1,3 +1,4 @@
+import { APP_NAME } from "@talorys/shared";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
@@ -17,7 +18,7 @@ async function ownedServer(stalled: string | null, frontendStatus = 200) {
     }
     if (path === "/") {
       res.writeHead(frontendStatus);
-      res.end("<title>Talorys</title>");
+      res.end(`<title>${APP_NAME}</title>`);
     } else if (path === "/api/auth/session")
       res.end(JSON.stringify({ authenticated: false }));
     else if (path === "/api/tasks") {
@@ -97,4 +98,15 @@ describe("native deployment verification response deadlines", () => {
       }
     },
   );
+});
+
+describe("the frontend check", () => {
+  const page = (title: string) => async (url: string) =>
+    new URL(url).pathname === "/" ? new Response(`<!doctype html><title>${title}</title>`) : new Response("{}", { status: 404 });
+
+  it("expects the app's own name, not the old one", async () => {
+    const front = async (title: string) => (await runChecks("https://x.example", page(title)))[0];
+    expect(await front(APP_NAME)).toMatchObject({ ok: true });
+    expect(await front("Talorys")).toMatchObject({ ok: false, detail: "Unexpected page content" });
+  });
 });

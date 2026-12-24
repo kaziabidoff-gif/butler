@@ -13,6 +13,8 @@ import assert from "node:assert/strict";
 
 const pkgDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const work = mkdtempSync(join(tmpdir(), "talorys-pack-"));
+// Read from its one source: this script runs without a TypeScript loader.
+const APP_NAME = /APP_NAME = "([^"]+)"/.exec(readFileSync(join(pkgDir, "../shared/src/butler/app.ts"), "utf8"))[1];
 // Windows refuses to spawn npm.cmd without a shell (Node's CVE-2024-27980 fix): run npm's JS entry with node instead.
 const npm = (args, opts) =>
   process.env.npm_execpath
@@ -62,7 +64,7 @@ try {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
     };
-    if (path === "/") return res.end("<!doctype html><title>Talorys</title>");
+    if (path === "/") return res.end(`<!doctype html><title>${APP_NAME}</title>`);
     if (path === "/api/auth/session") return json(200, { authenticated: false, configured: true });
     if (path === "/api/tasks") return json(401, { error: { code: "UNAUTHORIZED" } });
     if (path === "/api/health") return json(200, { ok: true, storage: "ok", schema_version: 1, configured: { password: true, session_secret: true } });

@@ -1,3 +1,4 @@
+import { APP_NAME } from "@talorys/shared";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -56,7 +57,7 @@ export function makeTemplates(root: string, version: string): string {
   mkdirSync(join(dir, "web/functions/api"), { recursive: true });
   writeFileSync(join(dir, "version.json"), JSON.stringify({ version, built_at: "test" }));
   writeFileSync(join(dir, "agent/worker.js"), `export default {}; // ${version}`);
-  writeFileSync(join(dir, "web/dist/index.html"), "<title>Talorys</title>");
+  writeFileSync(join(dir, "web/dist/index.html"), `<title>${APP_NAME}</title>`);
   writeFileSync(join(dir, "web/functions/api/[[path]].ts"), "export const onRequest = () => new Response('ok');");
   return dir;
 }
@@ -149,7 +150,7 @@ export function fakeSite(opts: { healthy?: boolean; failFirst?: number } = {}): 
       throw new Error("getaddrinfo ENOTFOUND");
     }
     const path = new URL(url).pathname;
-    if (path === "/") return new Response("<!doctype html><title>Talorys</title>", { status: 200 });
+    if (path === "/") return new Response(`<!doctype html><title>${APP_NAME}</title>`, { status: 200 });
     if (path === "/api/auth/session") return Response.json({ authenticated: false, configured: true });
     if (path === "/api/tasks") return Response.json({ error: { code: "UNAUTHORIZED" } }, { status: 401 });
     if (path === "/api/health") {

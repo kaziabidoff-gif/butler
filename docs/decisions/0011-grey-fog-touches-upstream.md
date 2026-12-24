@@ -27,3 +27,5 @@ move, and the fog drifts on a loop. "Only one emblem moves" still holds.
 ## Consequences
 Upstream merges may conflict in these files. `apps/web/test/butler/` covers the name, the headers
 and the emblem.
+
+Task 015b adds one more: `packages/create-talorys/src/verify.ts` checks the page title against `APP_NAME`.

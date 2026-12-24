@@ -46,6 +46,7 @@ Format: `YYYY-MM-DD task id: what changed`
 2026-12-24 004: theme built on feat/butler-theme; not merged or deployed
 2026-12-24 005 to 008: built and tested on feat/grey-fog; not merged or deployed
 2026-12-24 013, 013b and 014: built and tested on feat/conversation; not merged or deployed
+2026-12-24 015b: the updater now checks for the app's own name, so an update no longer reports a false failure (feat/living-app)
 
 ## Waiting for me
 - 013: on the iPhone, from the Home Screen app: hold a short conversation and check later answers play without a tap and loud enough (silent switch on and off, and with headphones); note the "Voice began ... after you stopped" line for a few questions; check it never answers itself on speaker; try a noisy place and Done.
