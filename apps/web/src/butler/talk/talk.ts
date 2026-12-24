@@ -4,6 +4,7 @@
  * the network are handed in.
  */
 import type { Beat } from "../life";
+import type { Step, Trouble } from "./log";
 import { createEar } from "./vad";
 import { downsample, encodeWav, loudness, SAMPLE_RATE } from "./wav";
 
@@ -17,6 +18,10 @@ const DEAD_MIC_MS = 5000;
 /** A ring is sent out for sounds above this. */
 const RING_LEVEL = 0.024;
 const RING_GAP = 150;
+/** iPhone only: a microphone that gives nothing, or exact silence, for this long is deaf. */
+const SILENT_MS = 2000;
+/** iPhone only: opening it again should take well under this. */
+const REOPEN_MS = 8000;
 
 export type Phase = "starting" | "listening" | "thinking" | "speaking" | "ended" | "error";
 /** A reminder the server just added, changed or removed at the owner's word. */
@@ -46,6 +51,12 @@ export interface TalkState {
 export interface Mic {
   stop(): void;
   mute(muted: boolean): void;
+  /**
+   * iPhone and iPad only, where speaking mutes an open microphone for good (WebKit bug 218815):
+   * close it before the voice, and open a new one after.
+   */
+  release?(): void;
+  reopen?(): Promise<void>;
 }
 export interface Reply {
   add(text: string): void;
@@ -55,11 +66,11 @@ export interface Reply {
 export interface Speaker {
   /** Called inside the tap: iPhone only allows speech that a tap started. */
   prime(): void;
-  open(on: { start(): void; word(): void; done(): void }): Reply;
+  open(on: { start(): void; word(): void; done(): void; stuck?(): void }): Reply;
   cancel(): void;
 }
 export interface TalkDeps {
-  openMic(onSamples: (samples: Float32Array, rate: number) => void, onLost: () => void): Promise<Mic>;
+  openMic(onSamples: (samples: Float32Array, rate: number) => void, onLost: (why?: "muted" | "ended") => void): Promise<Mic>;
   send(audio: Uint8Array<ArrayBuffer>, conversation: string, signal: AbortSignal, onLine: (line: Line) => void): Promise<void>;
   speaker: Speaker;
   /** Takes back the reminder this conversation added. */
@@ -69,11 +80,13 @@ export interface TalkDeps {
   beat(beat: Beat, power?: number): void;
   now(): number;
   id(): string;
+  log?(step: Step): void;
 }
 export type Talk = ReturnType<typeof createTalk>;
 
 const OFFLINE = "No internet connection. Check it and try again.";
 const MIC_GONE = "The microphone stopped. Start again.";
+const MIC_LOST = "I lost the microphone. Tap the star.";
 const BROKEN = "Something went wrong. Try again, or type instead.";
 const MIC_ERRORS: Record<string, string> = {
   NotAllowedError: "The microphone is blocked. Allow it for this app in your device's settings, then try again.",
@@ -86,7 +99,7 @@ export function createTalk(deps: TalkDeps) {
   let state: TalkState = { phase: "starting", heard: "", answer: "", message: "", timing: null, task: null };
   const listeners = new Set<() => void>();
   const conversation = deps.id();
-  const ear = createEar();
+  let ear = createEar();
   let over = false;
   let mic: Mic | undefined;
   /** Numbers each turn, so nothing late from an old one is acted on. */
@@ -100,6 +113,14 @@ export function createTalk(deps: TalkDeps) {
   let limitTimer: ReturnType<typeof setTimeout> | undefined;
   let sounding = false;
   let lastRing = 0;
+  /** iPhone only: whether the microphone is closed, awaited, and already tried again this turn. */
+  let released = false;
+  let waiting = false;
+  let retried = false;
+  let restartQuiet = true;
+  let silentTimer: ReturnType<typeof setTimeout> | undefined;
+  let openTimer: ReturnType<typeof setTimeout> | undefined;
+  const log = (step: Step) => deps.log?.(step);
 
   const set = (next: Partial<TalkState>) => {
     state = { ...state, ...next };
@@ -113,6 +134,9 @@ export function createTalk(deps: TalkDeps) {
     clearTimeout(quietTimer);
     clearTimeout(deadTimer);
     clearTimeout(limitTimer);
+    clearTimeout(silentTimer);
+    clearTimeout(openTimer);
+    waiting = false;
     request?.abort();
     mic?.stop();
     mic = undefined;
@@ -146,18 +170,77 @@ export function createTalk(deps: TalkDeps) {
   };
 
   /** `fresh` starts the 30 seconds again; a clip with no words in it does not. */
-  const listen = (fresh: boolean, echo = 0) => {
+  const listen = (fresh: boolean, echo = 0, first = false) => {
     if (over) return;
     turn++;
-    if (fresh) quietSince = deps.now();
     skip = echo;
+    clearTimeout(quietTimer);
+    if (!first) log("turn");
+    if (mic?.reopen) {
+      // A new ear, so the last room's noise is not held against this one.
+      ear = createEar();
+      retried = false;
+      restartQuiet = fresh;
+      set({ phase: "starting" });
+      return open();
+    }
     ear.reset();
     mic?.mute(false);
-    set({ phase: "listening" });
+    hearing(fresh);
     watchMic();
-    clearTimeout(quietTimer);
+  };
+  /** The owner is being heard from now. */
+  const hearing = (fresh: boolean) => {
+    if (fresh) quietSince = deps.now();
+    set({ phase: "listening" });
     quietTimer = setTimeout(endIfQuiet, Math.max(0, quietLeft()));
     endIfQuiet();
+  };
+
+  const watchSilence = () => {
+    clearTimeout(silentTimer);
+    silentTimer = setTimeout(trouble, SILENT_MS, "no sound");
+  };
+  /** Opens the microphone if it is closed. "Listening" waits for real sound. */
+  const open = () => {
+    const mine = turn;
+    waiting = true;
+    clearTimeout(silentTimer);
+    clearTimeout(openTimer);
+    if (!released) return watchSilence();
+    released = false;
+    const current = () => !over && mine === turn;
+    openTimer = setTimeout(trouble, REOPEN_MS, "could not open");
+    mic!.reopen!().then(
+      () => {
+        if (!current()) return;
+        clearTimeout(openTimer);
+        log("opened");
+        watchSilence();
+      },
+      (error: Error) => {
+        if (!current()) return;
+        clearTimeout(openTimer);
+        trouble(error.name === "AudioNotRunning" ? "audio not running" : "refused");
+      },
+    );
+  };
+  /** The microphone is deaf or would not open: try once more, then give up in plain words. */
+  const trouble = (why: Trouble) => {
+    if (over || (state.phase !== "listening" && state.phase !== "starting")) return;
+    log(why);
+    if (retried) return fail(MIC_LOST);
+    retried = true;
+    // The 30 seconds of silence carry on only if they had begun.
+    if (state.phase === "listening") restartQuiet = false;
+    turn++;
+    clearTimeout(quietTimer);
+    mic!.release!();
+    released = true;
+    ear = createEar();
+    set({ phase: "starting" });
+    log("reopened");
+    open();
   };
 
   const think = (samples: Float32Array, quietMs: number) => {
@@ -170,7 +253,12 @@ export function createTalk(deps: TalkDeps) {
     let complete = false;
     clearTimeout(quietTimer);
     clearTimeout(deadTimer);
-    mic?.mute(true);
+    clearTimeout(silentTimer);
+    log("speech ended");
+    if (mic?.release) {
+      mic.release();
+      released = true;
+    } else mic?.mute(true);
     request = new AbortController();
     set({ phase: "thinking", timing: null });
     if (!deps.online()) return fail(OFFLINE);
@@ -191,11 +279,17 @@ export function createTalk(deps: TalkDeps) {
           reply = deps.speaker.open({
             start: () => {
               if (!current()) return;
+              log("voice started");
               const now = deps.now();
               set({ timing: { pause: sent - stopped, transcribe: heardAt - sent, answer: saidAt - heardAt, voice: now - saidAt, total: now - stopped } });
             },
             word: () => current() && deps.beat("text", undefined),
-            done: () => current() && listen(true, ECHO_MS),
+            stuck: () => current() && log("voice timed out"),
+            done: () => {
+              if (!current()) return;
+              log("voice ended");
+              listen(true, ECHO_MS);
+            },
           });
           set({ phase: "speaking", answer: line.text });
           deps.beat("completed", undefined);
@@ -220,12 +314,21 @@ export function createTalk(deps: TalkDeps) {
 
   const onSamples = (samples: Float32Array, rate: number) => {
     // While it thinks or speaks, nothing is listened to.
-    if (over || state.phase !== "listening") return;
-    watchMic();
+    if (over || (state.phase !== "listening" && !waiting)) return;
+    if (mic?.reopen) {
+      // Exact silence is what a muted track gives, so it does not count as hearing.
+      if (samples.every((value) => value === 0)) return;
+      watchSilence();
+    } else watchMic();
     const block = downsample(samples, rate);
     if (skip > 0) {
       skip -= (block.length / SAMPLE_RATE) * 1000;
       return;
+    }
+    if (waiting) {
+      waiting = false;
+      log("first sound");
+      hearing(restartQuiet);
     }
     const level = loudness(block);
     // One ring as each sound starts; it has to fall quiet before the next.
@@ -267,11 +370,17 @@ export function createTalk(deps: TalkDeps) {
       deps.document.addEventListener("visibilitychange", onVisibility);
       if (!deps.online()) return fail(OFFLINE);
       limitTimer = setTimeout(() => end("Ended after 10 minutes."), CONVERSATION_MS);
-      deps.openMic(onSamples, () => fail(MIC_GONE)).then(
+      log("turn");
+      const lost = (why?: "muted" | "ended") => (mic?.reopen ? trouble(why ?? "ended") : fail(MIC_GONE));
+      deps.openMic(onSamples, lost).then(
         (opened) => {
           if (over) return opened.stop();
           mic = opened;
-          listen(true);
+          log("opened");
+          if (!opened.reopen) return listen(true, 0, true);
+          restartQuiet = true;
+          set({ phase: "starting" });
+          open();
         },
         (error: Error) => fail(MIC_ERRORS[error.name] ?? "The microphone couldn't start. Try again, or type instead."),
       );

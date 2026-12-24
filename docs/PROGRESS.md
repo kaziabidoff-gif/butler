@@ -61,3 +61,4 @@ Format: `YYYY-MM-DD task id: what changed`
 - 003: create the "Ask Butler" source and shortcut (`docs/tasks/003-ask-butler.md`).
 - 003: locked-phone test. With the phone locked, "Hey Siri, Ask Butler" must read no task. If it does, switch the source off under Events, Sources.
 - Browser tests (`npm run test:e2e`) were not run: they create a local secrets file, `apps/agent/.dev.vars`. Some expect the old words and layout, so expect failures. Say if they should be run and updated.
+- 2026-12-24 019: on iPhone and iPad the microphone is reopened after every spoken answer and never left deaf; Settings > Voice shows the last 5 turns. Needs checking on a real iPhone.

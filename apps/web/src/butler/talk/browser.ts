@@ -1,56 +1,113 @@
 /** The browser's microphone, voice and network, as the conversation needs them. */
 import { CSRF_HEADER, type ApiErrorBody } from "@talorys/shared";
 import { pulse } from "../pulse";
+import { createVoiceLog } from "./log";
 import { createTalk, type Line, type Mic, type Speaker } from "./talk";
 
 /** Safari's way of saying what the sound is for; other browsers have nothing to set. */
-function audioSession(type: "play-and-record" | "auto") {
+function audioSession(type: "play-and-record" | "playback" | "auto") {
   const session = (navigator as { audioSession?: { type: string } }).audioSession;
   if (session) session.type = type;
 }
 
-export async function openMic(onSamples: (samples: Float32Array, rate: number) => void, onLost: () => void): Promise<Mic> {
+/** iPhone and iPad, where speaking mutes an open microphone for good (WebKit bug 218815). */
+const isAppleTouch = () => /iPad|iPhone|iPod/.test(navigator.userAgent ?? "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+export async function openMic(onSamples: (samples: Float32Array, rate: number) => void, onLost: (why?: "muted" | "ended") => void): Promise<Mic> {
   const Context = window.AudioContext;
   if (!navigator.mediaDevices?.getUserMedia || !Context || !window.AudioWorkletNode) {
     throw Object.assign(new Error("Recording is not supported"), { name: "NotSupportedError" });
   }
+  const reopens = isAppleTouch();
   // Before the first await, so it happens inside the tap: iPhone starts sound no other way.
   const context = new Context();
   void context.resume();
   audioSession("play-and-record");
   let stream: MediaStream | undefined;
+  let source: MediaStreamAudioSourceNode | undefined;
   let node: AudioWorkletNode | undefined;
-  const stop = () => {
+  let loaded = false;
+  /** Numbers each opening, so nothing late from a closed one is heard. */
+  let opening = 0;
+
+  const drop = (old: MediaStream | undefined) => {
+    for (const track of old?.getTracks() ?? []) {
+      track.onended = null;
+      track.onmute = null;
+      track.stop();
+    }
+  };
+  /** Closes the microphone, leaving the audio ready for the next one. */
+  const close = () => {
+    opening++;
     if (node) {
       node.port.onmessage = null;
       node.disconnect();
     }
-    for (const track of stream?.getTracks() ?? []) {
-      track.onended = null;
-      track.stop();
+    source?.disconnect();
+    drop(stream);
+    stream = source = node = undefined;
+  };
+  const connect = async () => {
+    const mine = ++opening;
+    const late = () => mine !== opening;
+    const opened = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (late()) return drop(opened);
+    stream = opened;
+    for (const track of opened.getAudioTracks()) {
+      track.onended = () => !late() && onLost("ended");
+      track.onmute = reopens ? () => !late() && onLost("muted") : null;
     }
+    if (!loaded) {
+      await context.audioWorklet.addModule("/butler-pcm.js");
+      loaded = true;
+    }
+    const running = () => (context.state as string) === "running";
+    if (reopens && !running()) {
+      // It can be left "interrupted" by the voice.
+      await context.resume();
+      if (!running()) throw Object.assign(new Error("The audio is not running"), { name: "AudioNotRunning" });
+    }
+    if (late()) return;
+    node = new AudioWorkletNode(context, "butler-pcm");
+    node.port.onmessage = (event: MessageEvent<Float32Array>) => !late() && onSamples(event.data, context.sampleRate);
+    source = context.createMediaStreamSource(opened);
+    source.connect(node);
+    // It writes no sound out; the connection only keeps it running.
+    node.connect(context.destination);
+  };
+  const stop = () => {
+    close();
     void context.close();
     audioSession("auto");
   };
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    for (const track of stream.getAudioTracks()) track.onended = onLost;
-    await context.audioWorklet.addModule("/butler-pcm.js");
-    node = new AudioWorkletNode(context, "butler-pcm");
-    node.port.onmessage = (event: MessageEvent<Float32Array>) => onSamples(event.data, context.sampleRate);
-    context.createMediaStreamSource(stream).connect(node);
-    // It writes no sound out; the connection only keeps it running.
-    node.connect(context.destination);
+    await connect();
   } catch (error) {
     stop();
     throw error;
   }
-  return {
+  const mic: Mic = {
     stop,
     mute(muted) {
       for (const track of stream?.getAudioTracks() ?? []) track.enabled = !muted;
       // Speaking can leave the audio interrupted on iPhone.
       if (!muted) void context.resume();
+    },
+  };
+  if (!reopens) return mic;
+  return {
+    ...mic,
+    release() {
+      close();
+      audioSession("playback");
+    },
+    reopen() {
+      // Set first: WebKit refuses the microphone while the session is for playback.
+      audioSession("play-and-record");
+      // Also straight away, while a tap that interrupted the voice still counts.
+      void context.resume();
+      return connect();
     },
   };
 }
@@ -125,8 +182,18 @@ export function browserSpeaker(): Speaker {
           start();
           for (const from of estimate) timers.push(setTimeout(() => !reported && on.word(), from + 250));
         };
-        // iPhone sometimes never says it has finished.
-        timers.push(setTimeout(finish, at * 2 + 5000));
+        // iPhone sometimes never says it has finished. Once its time is up and the phone no
+        // longer says it is speaking, or at the latest after twice that, it is cancelled: a
+        // stuck one blocks every later one.
+        const giveUp = () => {
+          if (current !== utterance) return;
+          clear();
+          synth.cancel();
+          on.stuck?.();
+          next();
+        };
+        timers.push(setTimeout(() => !synth.speaking && giveUp(), at + 3000));
+        timers.push(setTimeout(giveUp, at * 2 + 5000));
         synth.speak(utterance);
       };
       drop = () => {
@@ -197,4 +264,5 @@ export const newTalk = () =>
     beat: pulse,
     now: () => performance.now(),
     id: () => crypto.randomUUID(),
+    log: createVoiceLog(localStorage),
   });

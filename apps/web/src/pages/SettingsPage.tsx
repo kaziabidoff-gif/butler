@@ -1,5 +1,6 @@
 import { OUR_COMMANDS } from "../butler/commands";
 import { useConfirmDelete } from "../butler/ConfirmDelete";
+import VoiceSettings from "../butler/pages/VoiceSettings";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,9 +24,10 @@ import { cn, relativeTime } from "../lib/utils";
 import { applyLanguage, browserLanguage, type I18n, LANGUAGE_NAMES, type PlainMessageKey, useI18n } from "../lib/i18n";
 import { translateApiError, translatePasswordPolicy } from "../lib/i18n/errors";
 
-const TABS = ["General", "AI", "Privacy", "Security", "Integrations", "About"] as const;
+const TABS = ["General", "AI", "Voice", "Privacy", "Security", "Integrations", "About"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABEL: Record<Tab, PlainMessageKey> = {
+// Voice is Butler's own tab; its label is not translated.
+const TAB_LABEL: Record<Exclude<Tab, "Voice">, PlainMessageKey> = {
   General: "settings.tabGeneral",
   AI: "settings.tabAi",
   Privacy: "settings.tabPrivacy",
@@ -79,7 +81,7 @@ export default function SettingsPage() {
               tab === item ? "border-accent text-fg" : "border-transparent text-fg-muted hover:text-fg",
             )}
           >
-            {t(TAB_LABEL[item])}
+            {item === "Voice" ? item : t(TAB_LABEL[item])}
           </button>
         ))}
       </div>
@@ -95,6 +97,7 @@ export default function SettingsPage() {
           {tab === "General" && <PushNotificationsCard />}
           {tab === "General" && <ChatAlertsCard />}
           {tab === "AI" && <AiTab settings={settings} />}
+          {tab === "Voice" && <VoiceSettings />}
           {tab === "Privacy" && <PrivacyTab />}
           {tab === "Security" && <SecurityTab />}
           {tab === "Integrations" && <WebSearchCard settings={settings} />}
