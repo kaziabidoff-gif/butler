@@ -276,7 +276,7 @@ describe("push registration", () => {
     subscribe.mockResolvedValue(subscription);
     fetcher.mockResolvedValue(new Response(JSON.stringify({ error: { message: "Registration refused" } }), { status: 400 }));
     const error = await registrationError();
-    expect(error.message).toContain("The browser subscribed, but Butler could not register this device");
+    expect(error.message).toContain("The browser subscribed, but Grey Fog could not register this device");
     expect(error.diagnostics).toMatchObject({ stage: "backend", backendAttempted: true, exceptionName: "Error" });
     expect(unsubscribe).not.toHaveBeenCalled();
     expect(subscribe).toHaveBeenCalledTimes(1);
@@ -390,7 +390,7 @@ describe("push registration", () => {
     getSubscription.mockResolvedValue(browserSubscription(keyBuffer(PUBLIC_KEY), unsubscribe));
     fetcher.mockResolvedValue(new Response(JSON.stringify({ ...status, devices: [] }), { status: 200, headers: { "content-type": "application/json" } }));
     const { disablePush } = await import("../src/lib/push");
-    await expect(disablePush()).rejects.toThrow("Butler removed this device, but the browser could not remove its push subscription");
+    await expect(disablePush()).rejects.toThrow("Grey Fog removed this device, but the browser could not remove its push subscription");
     expect(unsubscribe).toHaveBeenCalledTimes(1);
     expect(removeDeviceId).not.toHaveBeenCalled();
   });

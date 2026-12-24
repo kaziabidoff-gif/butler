@@ -5,8 +5,8 @@ import { OUR_COMMANDS } from "../../src/butler/commands";
 import { translate } from "../../src/lib/i18n/core";
 
 describe("brand", () => {
-  it("shows Butler wherever a message says Talorys", () => {
-    expect(brand("Talorys is unreachable.")).toBe("Butler is unreachable.");
+  it("shows our names wherever a message says Talorys", () => {
+    expect(brand("Talorys is unreachable.")).toBe("Grey Fog is unreachable.");
     expect(translate("pl", "pl", "chat.composerPlaceholder")).not.toContain("Talorys");
   });
 

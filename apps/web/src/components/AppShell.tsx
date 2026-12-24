@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { APP_NAME } from "@talorys/shared";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import {
   Bell,
@@ -24,9 +25,8 @@ import { Drawer } from "./ui";
 import { useKeyboardOpenFlag } from "../hooks/keyboard";
 import { usePageTitle } from "../hooks/pageTitle";
 import { useSession } from "../hooks/session";
-import { useNotifications, useSettings } from "../hooks/queries";
+import { useNotifications } from "../hooks/queries";
 import { cn } from "../lib/utils";
-import { brand } from "../butler/brand";
 import { type MessageKey, useI18n } from "../lib/i18n";
 
 type NavKey = Extract<MessageKey, `nav.${string}`>;
@@ -60,7 +60,6 @@ const SIDEBAR_GROUPS: readonly { id: NonNullable<NavItem["group"]>; title?: NavK
 export function AppShell() {
   const { t } = useI18n();
   const { logout } = useSession();
-  const settings = useSettings();
   const notifications = useNotifications();
   const [notifOpen, setNotifOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -90,7 +89,6 @@ export function AppShell() {
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
   }, [navigate]);
   const unread = notifications.data?.unread ?? 0;
-  const agentName = brand(settings.data?.agentName ?? "Butler");
   const isChat = location.pathname.startsWith("/chat");
   // Chat titles itself after the open conversation.
   const section = location.pathname.startsWith("/settings") ? "nav.settings" : NAV.find((n) => location.pathname.startsWith(n.to))?.label;
@@ -125,7 +123,7 @@ export function AppShell() {
         <div className="flex h-14 items-center justify-between px-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <Logo />
-            <span className="truncate text-[15px] font-semibold tracking-tight">{agentName}</span>
+            <span className="truncate text-[15px] font-semibold tracking-tight">{APP_NAME}</span>
           </div>
           {bell}
         </div>
@@ -200,7 +198,7 @@ export function AppShell() {
         <header className="flex h-14 shrink-0 items-center justify-between bg-bg px-4 md:hidden">
           <div className="flex items-center gap-2">
             <Logo className="h-6 w-6" />
-            <span className="font-semibold tracking-tight">{agentName}</span>
+            <span className="font-semibold tracking-tight">{APP_NAME}</span>
           </div>
           <div className="flex items-center">
             <button

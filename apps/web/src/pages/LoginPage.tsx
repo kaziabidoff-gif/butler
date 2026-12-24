@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { APP_NAME } from "@talorys/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
 import { OUR_COMMANDS } from "../butler/commands";
@@ -23,7 +24,7 @@ export function LoginPage({ configured }: { configured: boolean }) {
 
   // A locked tab must not keep showing the title of the conversation that was open.
   useEffect(() => {
-    document.title = "Butler";
+    document.title = APP_NAME;
   }, []);
 
   useEffect(() => {
@@ -62,7 +63,8 @@ export function LoginPage({ configured }: { configured: boolean }) {
       <div className="w-full max-w-[360px] animate-slide-up">
         <div className="mb-8 flex flex-col items-center text-center">
           <Emblem state="idle" size={340} />
-          <h1 className="butler-line -mt-2">{WORDS.login}</h1>
+          <p className="-mt-4 mb-3 text-sm font-medium text-fg-muted">{APP_NAME}</p>
+          <h1 className="butler-line">{WORDS.login}</h1>
           <p className="mt-2 text-sm text-fg-muted">{t("login.tagline")}</p>
         </div>
 

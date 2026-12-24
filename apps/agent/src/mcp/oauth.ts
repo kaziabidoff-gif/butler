@@ -5,7 +5,7 @@ import type {
   StoredOAuthClientInformation,
   StoredOAuthTokens,
 } from "@modelcontextprotocol/client";
-import { TALORYS_VERSION } from "@talorys/shared";
+import { APP_NAME, TALORYS_VERSION } from "@talorys/shared";
 
 /** How long the owner has to finish signing in after Talorys sends them to the authorization server. */
 export const OAUTH_STATE_TTL_MS = 10 * 60_000;
@@ -84,7 +84,7 @@ export class TalorysOAuthProvider implements OAuthClientProvider {
 
   get clientMetadata(): OAuthClientMetadata {
     return {
-      client_name: "Butler",
+      client_name: APP_NAME,
       client_uri: "https://github.com/rociiu/talorys",
       software_id: "talorys",
       software_version: TALORYS_VERSION,

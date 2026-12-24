@@ -1,6 +1,6 @@
 {
-  "name": "Butler",
-  "short_name": "Butler",
+  "name": "%APP_NAME%",
+  "short_name": "%APP_NAME%",
   "description": "Your personal butler, in your own Cloudflare account.",
   "start_url": "/",
   "scope": "/",

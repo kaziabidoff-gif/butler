@@ -58,6 +58,7 @@ export function formatMessage<V>(
   language: string,
   locale: string,
   params: Record<string, V | number> = {},
+  key?: string,
 ): (string | V)[] {
   let text: string;
   if (typeof message === "string") {
@@ -67,7 +68,7 @@ export function formatMessage<V>(
     text = message[category] ?? message.other;
   }
   // Templates only: parameter values, which can be the owner's words, are added afterwards.
-  text = brand(text);
+  text = brand(text, key);
   const parts: (string | V)[] = [];
   let last = 0;
   for (const match of text.matchAll(/\{(\w+)\}/g)) {
@@ -85,7 +86,7 @@ export function formatMessage<V>(
 /** Looks up `key` in `language`, falling back to English, and formats it using the chosen message's plural rules. */
 export function format<V>(language: Language, locale: string, key: MessageKey, params?: Record<string, V | number>): (string | V)[] {
   const localized = translations[language][key];
-  return formatMessage(localized ?? en[key], localized !== undefined ? language : "en", locale, params);
+  return formatMessage(localized ?? en[key], localized !== undefined ? language : "en", locale, params, key);
 }
 
 /** Plain-text translation, for strings, attributes and anything that isn't JSX. */
