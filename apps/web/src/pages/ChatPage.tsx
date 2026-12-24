@@ -1,5 +1,6 @@
 import { OWNER_TITLE } from "@talorys/shared";
 import { ChatStar } from "../butler/ChatStar";
+import { useVoice } from "../butler/talk/Conversation";
 import { Emblem } from "../butler/Emblem";
 import { pulse } from "../butler/pulse";
 import { WORDS } from "../butler/words";
@@ -598,6 +599,7 @@ function Composer({
   initialValue: string;
 }) {
   const { t } = useI18n();
+  const conversation = useVoice();
   const [value, setValue] = useState(initialValue);
   const appliedInitialRef = useRef(initialValue);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -640,6 +642,10 @@ function Composer({
   return (
     <div className="chat-composer shrink-0 bg-bg px-3 pb-[calc(env(safe-area-inset-bottom)+4.5rem)] pt-3 md:px-6 md:pb-5">
       <div className="mx-auto flex w-full max-w-3xl items-end gap-2 rounded-[2rem] border border-border-strong bg-bg p-2 shadow-sm focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15">
+        {/* The same conversation as the star on Today. Put away while one runs, when the moving star is the only one. */}
+        <button type="button" onClick={conversation.start} aria-label="Talk to the star" className={cn("flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-subtle", conversation.talk && "hidden")}>
+          <img src="/favicon.svg" alt="" className="h-7 w-7" />
+        </button>
         <textarea
           ref={ref}
           rows={1}

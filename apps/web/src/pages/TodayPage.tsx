@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -7,9 +7,8 @@ import { AlarmClock, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, Chevr
 import { deadlineLabel, nextDeadline } from "../butler/deadline";
 import { Emblem, Fog } from "../butler/Emblem";
 import { pulse } from "../butler/pulse";
-import { newTalk } from "../butler/talk/browser";
-import type { Talk } from "../butler/talk/talk";
-import { TalkOverlay } from "../butler/talk/TalkOverlay";
+import { useVoice } from "../butler/talk/Conversation";
+import { TodayConversation } from "../butler/talk/Panels";
 import { WORDS } from "../butler/words";
 import { OnboardingCard } from "../components/OnboardingCard";
 import { TaskEditor } from "../components/TaskEditor";
@@ -61,23 +60,8 @@ export default function TodayPage() {
   const timezone = data?.timezone ?? settings.data?.timezone ?? "UTC";
   const navigate = useNavigate();
   const next = data ? nextDeadline([...data.focus, ...data.tasks.today, ...data.tasks.upcoming], Date.now()) : null;
-  const [talk, setTalk] = useState<Talk | null>(null);
-  const talking = useRef<Talk | null>(null);
-  // Leaving the page always closes the microphone.
-  useEffect(() => () => talking.current?.cancel(), []);
-  const endTalk = () => {
-    talking.current?.cancel();
-    talking.current = null;
-    setTalk(null);
-  };
-  // Started straight from the tap: iPhone allows the microphone's sound and speech only then.
-  const startTalk = () => {
-    talking.current?.cancel();
-    const next = newTalk();
-    talking.current = next;
-    next.start();
-    setTalk(next);
-  };
+  // Held above the pages, so leaving Today does not touch it.
+  const conversation = useVoice();
   // Focus the composer in the same tap, or iOS will not raise the keyboard.
   const openChat = () => {
     flushSync(() => navigate("/chat"));
@@ -101,24 +85,25 @@ export default function TodayPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-6 pt-4 sm:px-6 md:px-8 md:py-8">
-      {talk && (
-        <TalkOverlay
-          talk={talk}
-          onClose={endTalk}
-          onAgain={startTalk}
-          onType={() => {
-            endTalk();
-            openChat();
-          }}
-        />
-      )}
       <section className="butler-hero -mx-4 sm:-mx-6 md:-mx-8">
         <Fog />
         <h1 className="butler-line relative z-10">{WORDS.todayFirst}<br />{WORDS.todaySecond}</h1>
-        <button type="button" onPointerDown={() => pulse("press")} onClick={startTalk} aria-label={t("today.ask")} className="relative cursor-pointer rounded-full">
-          <Emblem rank={2} mode="rest" />
-        </button>
-        <p className="relative text-base">{WORDS.star}</p>
+        {conversation.talk ? (
+          <TodayConversation
+            onType={() => {
+              conversation.end();
+              openChat();
+            }}
+          />
+        ) : (
+          <>
+            {/* Started straight from the tap: iPhone allows the microphone's sound and speech only then. */}
+            <button type="button" onPointerDown={() => pulse("press")} onClick={conversation.start} aria-label={t("today.ask")} className="relative cursor-pointer rounded-full">
+              <Emblem rank={2} mode="rest" />
+            </button>
+            <p className="relative text-base">{WORDS.star}</p>
+          </>
+        )}
         {next?.due_at && (
           <Link to={`/tasks?view=open&task=${encodeURIComponent(next.id)}`} aria-label={t("today.openTask", { title: next.title })} className="relative mt-3 flex w-full max-w-md items-baseline justify-between gap-4 px-7 py-2 font-medium">
             <span className="min-w-0 truncate">{next.title}</span>

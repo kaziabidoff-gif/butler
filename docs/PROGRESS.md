@@ -22,6 +22,8 @@ Update this file at the end of every task: tick the box and add one line under L
 - [ ] 006 Evening heads-up
 - [ ] 007 Talk to the star
 - [ ] 008 A living emblem
+- [ ] 013 Hands-free conversation, and the star that follows
+- [ ] 014 Evening push includes tonight
 
 ## Open questions
 - Does the BRAC Google account allow forwarding or app access? Is there a domain for Cloudflare Email Routing?
@@ -43,8 +45,11 @@ Format: `YYYY-MM-DD task id: what changed`
 2026-12-24 003: merged and deployed, status check healthy; shortcut and lock screen test not yet done
 2026-12-24 004: theme built on feat/butler-theme; not merged or deployed
 2026-12-24 005 to 008: built and tested on feat/grey-fog; not merged or deployed
+2026-12-24 013, 013b and 014: built and tested on feat/conversation; not merged or deployed
 
 ## Waiting for me
+- 013: on the iPhone, from the Home Screen app: hold a short conversation and check later answers play without a tap and loud enough (silent switch on and off, and with headphones); note the "Voice began ... after you stopped" line for a few questions; check it never answers itself on speaker; try a noisy place and Done.
+- 013b: change pages while it listens, thinks and speaks; drag the small star across; lock the phone and check the orange dot goes; open the keyboard in Chat.
 - 004 to 008: back up, merge `feat/grey-fog`, update (`docs/BUTLER_DEPLOY.md`). Then remove the app from the Home Screen, add it again (that picks up the name Grey Fog), sign in and turn notifications on.
 - 006: the evening push shows task names on the lock screen. If nobody should see them: iPhone Settings, Notifications, Grey Fog, Show Previews, When Unlocked.
 - 006: after 21:00 on an evening with a task due tomorrow, check the push arrives once.

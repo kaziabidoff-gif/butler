@@ -20,6 +20,8 @@ import {
 import { CommandPalette } from "./CommandPalette";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { HeaderStar } from "../butler/Emblem";
+import { ConversationProvider } from "../butler/talk/Conversation";
+import { ConversationDock } from "../butler/talk/Panels";
 import { NotificationCenter } from "./NotificationCenter";
 import { Drawer } from "./ui";
 import { useKeyboardOpenFlag } from "../hooks/keyboard";
@@ -116,8 +118,19 @@ export function AppShell() {
     </button>
   );
 
+  // Today has its own large place for the conversation's star.
+  const isToday = location.pathname.startsWith("/today");
+
   return (
-    <div className="flex h-full">
+    <ConversationProvider>
+      {(conversation) => {
+        const docked = !!conversation.talk && !isToday;
+        const lock = () => {
+          conversation.end();
+          void logout();
+        };
+        return (
+    <div className="flex h-full" data-conversation={conversation.talk ? "" : undefined} data-docked={docked ? "" : undefined}>
       {/* Desktop sidebar */}
       <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-subtle md:flex">
         <div className="flex h-14 items-center justify-between px-4">
@@ -184,7 +197,7 @@ export function AppShell() {
           </NavLink>
           <button
             type="button"
-            onClick={() => void logout()}
+            onClick={lock}
             className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-fg-muted transition-colors hover:bg-muted hover:text-fg"
           >
             <LogOut className="h-4 w-4" />
@@ -216,11 +229,13 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className={cn("min-h-0 flex-1", isChat ? "overflow-hidden" : "overflow-y-auto pb-20 md:pb-0")}>
+        <main className={cn("min-h-0 flex-1", isChat ? "overflow-hidden" : "overflow-y-auto", !isChat && !docked && "pb-20 md:pb-0")}>
           <ErrorBoundary resetKey={location.pathname}>
             <Outlet />
           </ErrorBoundary>
         </main>
+
+        {docked && <ConversationDock />}
 
         {/* Mobile bottom navigation (5 thumb-friendly slots) */}
         <nav
@@ -294,7 +309,7 @@ export function AppShell() {
             type="button"
             onClick={() => {
               setMoreOpen(false);
-              void logout();
+              lock();
             }}
             className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-bg px-3.5 py-3 text-sm font-medium text-fg-muted transition-colors hover:bg-subtle hover:text-fg"
           >
@@ -307,5 +322,8 @@ export function AppShell() {
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <NotificationCenter open={notifOpen} onClose={() => setNotifOpen(false)} />
     </div>
+        );
+      }}
+    </ConversationProvider>
   );
 }

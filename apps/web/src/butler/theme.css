@@ -146,35 +146,14 @@ p.text-danger::before {
   opacity: 0;
   border: 2px solid #dec48f;
 }
-/* The conversation's three states, told apart even when nothing moves. */
-.butler-orb .butler-state {
-  position: absolute;
-  inset: 1%;
-  border-radius: 50%;
-  pointer-events: none;
-  opacity: 0;
+/* The moving star takes its size from its place, and must not be cut off on its way in. */
+.butler-hero .butler-orb .butler-emblem {
+  --emblem: var(--star);
+  margin-block: 0;
 }
-/* Listening: a whole ring. */
-.butler-talk[data-phase="listening"] .butler-state {
-  border: 2px solid #dec48f;
-  opacity: 0.8;
-}
-/* Thinking: a broken ring, and the star itself dims while the symbols search. */
-.butler-talk[data-phase="thinking"] .butler-state {
-  border: 2px dashed #dec48f;
-  opacity: 0.6;
-}
-.butler-talk[data-phase="thinking"] .butler-art {
-  opacity: 0.55;
-}
-/* Speaking: a heavy double ring. */
-.butler-talk[data-phase="speaking"] .butler-state {
-  border: 6px double #dec48f;
-  opacity: 1;
-}
-.butler-talk[data-phase="ended"] .butler-art,
-.butler-talk[data-phase="error"] .butler-art {
-  opacity: 0.4;
+[data-conversation] .butler-hero {
+  overflow-x: clip;
+  overflow-y: visible;
 }
 /* The top bar's star: a soft glow only, so it stays crisp at 24px. */
 .butler-small {
@@ -226,4 +205,91 @@ p.text-danger::before {
 .butler-hero .butler-emblem {
   --emblem: min(416px, 46svh, 106vw);
   margin-block: calc(var(--emblem) * -0.06) calc(var(--emblem) * -0.05);
+}
+/* The conversation's one star, in whichever place it has been given. */
+.butler-star,
+.butler-star-place {
+  --star: min(416px, 46svh, 106vw);
+  width: var(--star);
+  height: var(--star);
+  flex: none;
+}
+.butler-star-place[data-place="large"] {
+  margin-block: calc(var(--star) * -0.06) calc(var(--star) * -0.05);
+}
+.butler-star[data-place="dock"],
+.butler-star-place[data-place="dock"] {
+  --star: 56px;
+}
+.butler-star {
+  position: relative;
+  z-index: 1;
+  transform-origin: 0 0;
+}
+.butler-orb {
+  position: relative;
+  display: block;
+  border-radius: 50%;
+  cursor: pointer;
+  /* A drag to the other side must not scroll the page. */
+  touch-action: none;
+}
+.butler-orb .butler-emblem {
+  --emblem: var(--star);
+}
+.butler-star[data-place="large"] .butler-orb {
+  touch-action: manipulation;
+}
+/* While a conversation runs there is only its star. */
+[data-conversation] .butler-emblem,
+[data-conversation] img[src$="favicon.svg"] {
+  visibility: hidden;
+}
+[data-conversation] .butler-orb .butler-emblem {
+  visibility: visible;
+}
+/* The three states, told apart even when nothing moves. */
+.butler-orb .butler-state {
+  position: absolute;
+  inset: 1%;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+}
+.butler-star[data-place="large"] .butler-state {
+  inset: 9%;
+}
+/* Listening: a whole ring. */
+.butler-orb[data-phase="listening"] .butler-state {
+  border: 2px solid #dec48f;
+  opacity: 0.8;
+}
+/* Thinking: a broken ring, and the star itself dims while the symbols search. */
+.butler-orb[data-phase="thinking"] .butler-state {
+  border: 2px dashed #dec48f;
+  opacity: 0.6;
+}
+.butler-orb[data-phase="thinking"] .butler-art {
+  opacity: 0.55;
+}
+/* Speaking: a heavy double ring. */
+.butler-orb[data-phase="speaking"] .butler-state {
+  border: 6px double #dec48f;
+  opacity: 1;
+}
+.butler-orb[data-phase="ended"] .butler-art,
+.butler-orb[data-phase="error"] .butler-art {
+  opacity: 0.4;
+}
+/* The strip sits above the phone's tab bar, and on the keyboard when the tab bar is away. */
+@media (max-width: 767px) {
+  .butler-dock {
+    margin-bottom: calc(env(safe-area-inset-bottom) + 3.75rem);
+  }
+  html[data-keyboard] .butler-dock {
+    margin-bottom: env(safe-area-inset-bottom);
+  }
+  [data-docked] .chat-composer {
+    padding-bottom: 0.75rem;
+  }
 }
