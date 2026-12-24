@@ -7,6 +7,7 @@ let owner: Client;
 let heard: () => Promise<string>;
 let uploads: Uint8Array[];
 let logged: unknown[][];
+let conversation: string;
 
 /** A tiny, valid WAV header followed by `extra` bytes. */
 function wav(extra = 3200): Uint8Array {
@@ -16,13 +17,32 @@ function wav(extra = 3200): Uint8Array {
   return bytes;
 }
 
-async function send(audio: Uint8Array, opts: { cookie?: string | null; type?: string; csrf?: boolean; bearer?: string } = {}) {
+interface Body {
+  heard?: string;
+  answer?: string;
+  says: string[];
+  end?: boolean;
+  error?: { code: string; message: string };
+}
+
+/** Reads the answer back from the stream of lines, or the error from a JSON reply. */
+async function read(res: Response): Promise<Body> {
+  const text = await res.text();
+  if (res.headers.get("content-type")?.startsWith("application/json")) return { says: [], ...(JSON.parse(text) as object) };
+  const lines = text.trim().split("\n").map((line) => JSON.parse(line) as { type: string; heard?: string; text?: string });
+  expect(lines.at(-1)!.type).toBe("done");
+  const says = lines.filter((l) => l.type === "say").map((l) => l.text!);
+  return { heard: lines.find((l) => l.type === "heard")!.heard, says, answer: says.join(" "), end: lines.some((l) => l.type === "end") };
+}
+
+async function send(audio: Uint8Array, opts: { cookie?: string | null; type?: string; csrf?: boolean; bearer?: string; id?: string | null } = {}) {
   const res = await (exports as unknown as { default: Fetcher }).default.fetch(
     new Request(`${BASE}/api/butler/voice`, {
       method: "POST",
       headers: {
         "content-type": opts.type ?? "audio/wav",
         origin: BASE,
+        ...(opts.id === null ? {} : { "x-butler-conversation": opts.id ?? conversation }),
         ...(opts.csrf === false ? {} : { "x-talorys-request": "1" }),
         ...(opts.cookie === null ? {} : { cookie: opts.cookie ?? owner.cookie! }),
         ...(opts.bearer ? { authorization: `Bearer ${opts.bearer}` } : {}),
@@ -30,12 +50,13 @@ async function send(audio: Uint8Array, opts: { cookie?: string | null; type?: st
       body: audio,
     }),
   );
-  return { status: res.status, body: (await res.json()) as { heard?: string; answer?: string; error?: { code: string; message: string } } };
+  return { status: res.status, body: await read(res) };
 }
 
 beforeEach(async () => {
   uploads = [];
   logged = [];
+  conversation = crypto.randomUUID();
   heard = async () => " What is overdue? ";
   owner = await loggedIn();
   await inAgent((a) => {
@@ -83,7 +104,7 @@ describe("talking to the star", () => {
 
   it("answers nothing when no words were heard", async () => {
     heard = async () => "   ";
-    expect((await send(wav())).body).toEqual({ heard: "", answer: "" });
+    expect((await send(wav())).body).toMatchObject({ heard: "", says: [] });
   });
 
   it("is only for the signed-in app", async () => {
@@ -120,5 +141,124 @@ describe("talking to the star", () => {
     expect(JSON.stringify(logged)).not.toMatch(/secret words|what is overdue|RIFF|report/);
     await inAgent((a) => vi.spyOn(a as TalorysAgent, "transcriber").mockReturnValue(null));
     expect((await send(wav())).status).toBe(503);
+  });
+});
+
+const HOUR = 3_600_000;
+/** Noon two days from now in the owner's timezone would be fragile; tests use UTC. */
+const inDays = (days: number) => {
+  const d = new Date();
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + days, 12)).toISOString();
+};
+
+/** A model that streams the given pieces and remembers what it was asked. */
+async function model(pieces: string[]) {
+  const asked: { system: string; content: string }[] = [];
+  await inAgent((a) => {
+    vi.spyOn(a as TalorysAgent, "aiProvider").mockReturnValue({
+      id: "fake",
+      model: "fake",
+      billable: false,
+      generate: async () => {
+        throw new Error("not used");
+      },
+      generateWithTools: async function* () {},
+      stream: async function* (req: { system: string; messages: { content: string }[] }) {
+        asked.push({ system: req.system, content: req.messages.map((m) => m.content).join("\n") });
+        for (const delta of pieces) yield { type: "text" as const, delta };
+      },
+    });
+  });
+  return asked;
+}
+
+describe("ending a conversation", () => {
+  it.each(["That's all.", "Stop.", "Goodbye!", "Okay, that is all, thank you.", "Good bye"])("ends on %j", async (words) => {
+    heard = async () => words;
+    expect((await send(wav())).body).toMatchObject({ end: true, says: [] });
+  });
+
+  it.each(["Thank you.", "you", "Thanks for watching!"])("ignores %j, which silence can produce", async (words) => {
+    heard = async () => words;
+    expect((await send(wav())).body).toMatchObject({ heard: "", end: false, says: [] });
+  });
+
+  it("does not end on a question that mentions stopping", async () => {
+    heard = async () => "What is due before the bus stop opens today?";
+    await model(["Nothing."]);
+    expect((await send(wav())).body.end).toBe(false);
+  });
+
+  it("closes a conversation after ten minutes", async () => {
+    await inAgent((a) => (a as TalorysAgent).conversations.open(conversation, Date.now() - 10 * 60_000 - 1));
+    const res = await send(wav());
+    expect(res.status).toBe(429);
+    expect(res.body.error!.message).toContain("10 minutes");
+    expect(uploads).toEqual([]);
+  });
+
+  it("needs a conversation id", async () => {
+    expect((await send(wav(), { id: null })).status).toBe(400);
+    expect((await send(wav(), { id: "nonsense" })).status).toBe(400);
+  });
+});
+
+describe("follow-up questions", () => {
+  beforeEach(async () => {
+    await inAgent((a) => {
+      a.services.settings.update({ timezone: "UTC" });
+      a.services.tasks.create({ title: "call the bank", due_at: inDays(1) });
+    });
+  });
+
+  it.each(["And tomorrow?", "What about tomorrow?", "So, how about tomorrow then?"])("answers %j by code", async (words) => {
+    const asked = await model(["A model should not be needed."]);
+    heard = async () => words;
+    expect((await send(wav())).body.answer).toBe("Mr. Fool. 1 task due tomorrow: call the bank at 12:00.");
+    expect(asked).toEqual([]);
+  });
+
+  it("gives the model the earlier turns of this conversation only", async () => {
+    const asked = await model(["It is the report."]);
+    heard = async () => "Which one is the most urgent?";
+    await send(wav());
+    heard = async () => "Why that one?";
+    await send(wav());
+    expect(asked[1]!.content).toContain("Which one is the most urgent?");
+    expect(asked[1]!.content).toContain("It is the report.");
+    conversation = crypto.randomUUID();
+    await send(wav());
+    expect(asked[2]!.content).not.toContain("most urgent");
+    expect(asked[0]!.system).toContain("one or two short sentences");
+  });
+
+  it("keeps six turns and writes none of them down", async () => {
+    const asked = await model(["Fine."]);
+    const before = await counts();
+    await inAgent((a) => (a as TalorysAgent).resetVoiceRate());
+    for (let i = 1; i <= 8; i++) {
+      await inAgent((a) => (a as TalorysAgent).resetVoiceRate());
+      heard = async () => `question number ${i}`;
+      await send(wav());
+    }
+    expect(asked[7]!.content).not.toContain("question number 1\"");
+    expect(asked[7]!.content).toContain("question number 2");
+    expect(await counts()).toEqual(before);
+    const stored = await inAgent((a) => JSON.stringify(a.services.db.all("SELECT * FROM tal_settings")));
+    expect(stored).not.toContain("question number");
+  });
+});
+
+describe("speaking the first sentence early", () => {
+  it("sends one sentence at a time, at most two, with the title once", async () => {
+    await model(["The report is due", " first, at 3.30 p.m. today, Mr. Fool. Then the", " bank. A third sentence. "]);
+    heard = async () => "what should I do first";
+    expect((await send(wav())).body.says).toEqual(["Mr. Fool. The report is due first, at 3.30 p.m. today,", "Then the bank."]);
+  });
+
+  it("says something when the model says nothing", async () => {
+    await model([]);
+    heard = async () => "what should I do first";
+    expect((await send(wav())).body.answer).toContain("I don't have an answer.");
   });
 });

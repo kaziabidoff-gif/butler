@@ -29,12 +29,11 @@ butlerRoutes.put("/butler/heads-up", async (c) => {
 
 butlerRoutes.post("/butler/voice", async (c) => {
   const agent = c.env.agent as TalorysAgent;
-  return c.json(
-    await handleVoice(c.req.raw, {
-      services: agent.services,
-      transcribe: agent.transcriber(),
-      provider: () => agent.aiProvider(),
-      rate: agent.voiceRate,
-    }),
-  );
+  return handleVoice(c.req.raw, {
+    services: agent.services,
+    transcribe: agent.transcriber(),
+    provider: () => agent.aiProvider(),
+    rate: agent.voiceRate,
+    conversations: agent.conversations,
+  });
 });

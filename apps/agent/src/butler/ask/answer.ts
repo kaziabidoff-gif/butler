@@ -9,20 +9,23 @@ export interface AskTask {
 /** Few enough to listen to. */
 const MAX_READ = 5;
 
-const ASK = "(?:(?:what|what's|whats|what is|what are|which tasks are|what tasks are|is anything|is there anything|anything|do i have anything|what do i have|am i) )?";
+const ASK = "(?:(?:what|what's|whats|what is|what are|which tasks are|what tasks are|is anything|is there anything|anything|do i have anything|what do i have|what have i got|what do i have to do|what is on|what's on|am i) )?";
 const MINE = "(?:(?:is |are )?(?:my )?(?:(?:tasks?|deadlines?) )?)";
 /** The whole question must match, so "how long will today's report take" goes to the model. */
 const DAY_QUESTION = new RegExp(`^${ASK}${MINE}(?:(?:is |are )?due )?(?:for )?(today|tomorrow|this week)$`);
 const OVERDUE_QUESTION = new RegExp(`^${ASK}${MINE}(?:is |are )?overdue(?: tasks?)?$`);
 
 const POLITE = /^(?:(?:hey|ok|okay) butler |butler |please |can you |could you |will you |would you |i want to |i need to |i'd like to )+/;
+/** How a follow-up starts and ends: "and what about tomorrow then?" asks about tomorrow. */
+const LEADING = /^(?:(?:and|also|so|ok|okay|then|what about|how about) )+/;
+const TRAILING = /(?: (?:then|too|please))+$/;
 const CHANGE = /^(?:add|create|remind|delete|remove|cancel|change|move|update|mark|complete|finish|set|reschedule|save|note|remember|rename|postpone|snooze|schedule|make|put)\b/;
 
 const normalize = (text: string) =>
   text.toLowerCase().replace(/’/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
 
 export function asksToChange(question: string): boolean {
-  return CHANGE.test(normalize(question).replace(POLITE, ""));
+  return CHANGE.test(normalize(question).replace(LEADING, "").replace(POLITE, ""));
 }
 
 export function spokenTitle(title: string): string {
@@ -33,7 +36,7 @@ export function spokenTitle(title: string): string {
 const count = (n: number) => `${n} ${n === 1 ? "task" : "tasks"}`;
 
 export function answerDateQuestion(question: string, tasks: readonly AskTask[], now: Date, timeZone: string): string | null {
-  const q = normalize(question);
+  const q = normalize(question).replace(LEADING, "").replace(TRAILING, "");
   const span = DAY_QUESTION.exec(q)?.[1];
   if (!span && !OVERDUE_QUESTION.test(q)) return null;
 

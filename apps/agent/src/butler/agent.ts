@@ -3,6 +3,7 @@ import { ASK_PATH, AskGuard, handleAsk } from "./ask/route";
 import { applySpokenDates, silenceFinished } from "./dates/apply";
 import { armHeadsUp, type HeadsUpScheduler, runHeadsUp } from "./headsup/headsup";
 import { preferDarkTheme } from "./theme";
+import { Conversations } from "./voice/conversation";
 import { type Transcriber, VoiceRate, workersAiTranscriber } from "./voice/voice";
 
 /**
@@ -12,6 +13,7 @@ import { type Transcriber, VoiceRate, workersAiTranscriber } from "./voice/voice
 export class TalorysAgent extends UpstreamAgent {
   private readonly askGuard = new AskGuard();
   voiceRate = new VoiceRate();
+  readonly conversations = new Conversations();
 
   /** Speech to text, when Workers AI is there to do it. */
   transcriber(): Transcriber | null {
