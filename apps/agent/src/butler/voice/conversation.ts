@@ -2,6 +2,7 @@
  * What a hands-free conversation remembers: its last turns and when it began. Held in memory
  * only, so it goes when the Durable Object does, and is never written down.
  */
+import type { Topic } from "../ask/general";
 import type { When } from "./command";
 
 export const CONVERSATION_MS = 10 * 60_000;
@@ -12,6 +13,8 @@ const MAX_KEPT = 4;
 export interface Turn {
   question: string;
   answer: string;
+  /** Task answers are never sent along with a general question. */
+  about?: Topic;
 }
 /** The reminder being made by voice. Like the turns, it is only held in memory. */
 export interface VoiceTasks {

@@ -4,6 +4,7 @@ import type { AppEnv } from "../api/app";
 import { AppError } from "../api/errors";
 import type { TalorysAgent } from "./agent";
 import { body } from "../api/middleware";
+import { generalSchema, readGeneral, saveGeneral, usedToday } from "./ask/general";
 import { headsUpSchema, nextHeadsUp, readHeadsUp, saveHeadsUp } from "./headsup/headsup";
 import { undo } from "./voice/tasks";
 import { handleVoice } from "./voice/voice";
@@ -26,6 +27,18 @@ butlerRoutes.put("/butler/heads-up", async (c) => {
   // The running object is our subclass; the upstream app is typed with its own class.
   await (c.env.agent as TalorysAgent).armHeadsUp();
   return c.json({ ...readHeadsUp(s), timezone: s.settings.get().timezone, next_run: nextHeadsUp(s) });
+});
+
+/** Settings > Voice: general questions, their daily limit and today's use. */
+butlerRoutes.get("/butler/general", (c) => {
+  const s = c.env.agent.services;
+  return c.json({ ...readGeneral(s), used: usedToday(s) });
+});
+
+butlerRoutes.put("/butler/general", async (c) => {
+  const s = c.env.agent.services;
+  saveGeneral(s, await body(c, generalSchema, 1024));
+  return c.json({ ...readGeneral(s), used: usedToday(s) });
 });
 
 butlerRoutes.post("/butler/voice", async (c) => {

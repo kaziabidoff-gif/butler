@@ -9,6 +9,7 @@ import { AppError } from "../../api/errors";
 import { readRawBodyLimited } from "../../events/normalization";
 import type { Services } from "../../services/container";
 import type { AIProvider } from "../../ai/provider";
+import { ALLOWANCE_GONE, isAllowanceError, type Topic } from "../ask/general";
 import { ANSWER_DEADLINE_MS, withDeadline } from "../ask/model";
 import { respondInPieces } from "../ask/respond";
 import { plain } from "../ask/speech";
@@ -24,6 +25,7 @@ const MAX_PER_MINUTE = 15;
 const TRANSCRIBE_DEADLINE_MS = 15_000;
 const MAX_QUESTION = 500;
 const MAX_SENTENCES = 2;
+const MAX_GENERAL_SENTENCES = 3;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type Transcriber = (audio: Uint8Array, signal: AbortSignal) => Promise<string>;
@@ -81,7 +83,8 @@ export async function handleVoice(request: Request, deps: VoiceDeps): Promise<Re
   let text: string | "timeout";
   try {
     text = await withDeadline((signal) => transcribe(audio, signal), TRANSCRIBE_DEADLINE_MS);
-  } catch {
+  } catch (error) {
+    if (isAllowanceError(error)) throw new AppError("AI_LIMIT_REACHED", ALLOWANCE_GONE);
     text = "timeout";
   }
   if (text === "timeout") {
@@ -103,13 +106,15 @@ export async function handleVoice(request: Request, deps: VoiceDeps): Promise<Re
 
 type Send = (line: object) => void;
 
-/** Sends the answer as it is ready: at most two sentences, with the title on the first. */
+/** Sends the answer as it is ready: a few sentences, with the title on the first. */
 async function answer(deps: VoiceDeps, conversation: Conversation, heard: string, deadlineMs: number, send: Send): Promise<void> {
   const sentences = createSentences();
   const said: string[] = [];
-  const say = (text: string) => {
+  let about: Topic = "tasks";
+  const say = (text: string, always = false) => {
     const body = plain(text);
-    if (!body || said.length >= MAX_SENTENCES) return;
+    const most = about === "general" ? MAX_GENERAL_SENTENCES : MAX_SENTENCES;
+    if (!body || (!always && said.length >= most)) return;
     said.push(body);
     send({ type: "say", text: said.length === 1 ? `${OWNER_TITLE}. ${body}` : body });
   };
@@ -123,12 +128,18 @@ async function answer(deps: VoiceDeps, conversation: Conversation, heard: string
     }
     for await (const part of respondInPieces(deps.services, deps.provider, heard, deadlineMs, conversation.turns)) {
       // Code answers are lists, not prose, so they are not cut or counted.
-      if ("whole" in part) say(part.whole);
-      else for (const sentence of sentences.push(part.piece)) say(sentence);
+      if ("about" in part) about = part.about;
+      else if ("whole" in part) say(part.whole);
+      else if ("piece" in part) for (const sentence of sentences.push(part.piece)) say(sentence);
+      else {
+        // What is left of the answer comes before what is added to it.
+        say(sentences.rest());
+        say(part.after, true);
+      }
     }
     say(sentences.rest());
   } finally {
-    if (said.length) conversation.add({ question: heard, answer: said.join(" ") });
+    if (said.length) conversation.add({ question: heard, answer: said.join(" "), about });
   }
 }
 
