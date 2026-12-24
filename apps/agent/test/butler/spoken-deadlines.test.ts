@@ -92,15 +92,15 @@ describe("a spoken deadline", () => {
     expect([reminders.length, pushes.length]).toEqual([0, 0]);
   });
 
-  it("sets the date and says so when it is too late for a reminder", async () => {
+  it("reminds 10 minutes before when the note is due within the hour", async () => {
     clock("2032-12-23T23:30");
     await say("slides due today");
     await dispatch();
 
     const { tasks, reminders, pushes } = await stateOf("slides due today");
     expect(tasks[0]!.due).toBe("2032-12-23T23:59");
-    expect(reminders).toHaveLength(0);
-    expect(pushes[0]!.body).toContain("No reminder");
+    expect(toLocalMinute(new Date(reminders[0]!.next_run!), TZ)).toBe("2032-12-23T23:49");
+    expect(pushes[0]!.body).toContain("Reminder Thu 23 Dec, 23:49.");
   });
 
   it("dates a note that was processed by the Process pending button", async () => {

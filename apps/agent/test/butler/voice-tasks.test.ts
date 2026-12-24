@@ -66,7 +66,7 @@ afterEach(async () => {
 describe("setting a reminder by voice", () => {
   it("saves it at once, says title, day, date and time back, and offers undo", async () => {
     const res = await say("Remind me to call Mom in 3 days at 5 pm");
-    expect(res.said).toMatch(/^Done\. Added: Call Mom, \w+day \d{1,2} \w+ at 17:00\. I'll remind you \w+day \d{1,2} \w+ at \d\d:\d\d\./);
+    expect(res.said).toMatch(/^Done\. Call Mom\. I'll remind you \w+day \d{1,2} \w+ at 17:00\./);
     expect(res.task).toMatchObject({ change: "added", title: "Call Mom" });
     const s = await state();
     expect(s.tasks).toHaveLength(1);
@@ -77,11 +77,16 @@ describe("setting a reminder by voice", () => {
   it("asks one short question for what is missing, and never guesses", async () => {
     expect((await say("Remind me to call Mom")).said).toBe("Which day and time?");
     expect((await state()).tasks).toHaveLength(0);
-    expect((await say("In 3 days")).said).toMatch(/What time on \w+day\?$/);
-    expect((await say("At 10")).said).toBe("10 in the morning or in the evening?");
+    expect((await say("At 10")).said).toBe("Which day?");
+    expect((await say("In 3 days")).said).toBe("10 in the morning or in the evening?");
     expect((await state()).tasks).toHaveLength(0);
-    expect((await say("In the morning")).said).toMatch(/Added: Call Mom, .* at 10:00\./);
+    expect((await say("In the morning")).said).toMatch(/Call Mom\. I'll remind you .* at 10:00\./);
     expect((await state()).tasks).toHaveLength(1);
+  });
+
+  it("asks the time of a task's deadline rather than taking 9 am", async () => {
+    expect((await say("Add a task to call Mom in 3 days")).said).toMatch(/^What time on \w+day\?$/);
+    expect((await state()).tasks).toHaveLength(0);
   });
 
   it("asks again about a time that has passed", async () => {
@@ -117,7 +122,7 @@ describe("setting a reminder by voice", () => {
   it("corrects the time it just set, keeping morning or evening", async () => {
     await say("Remind me to call Mom in 3 days at 10 am");
     const res = await say("Change it to 11");
-    expect(res.said).toMatch(/^(Done|Of course|Certainly|As you wish)\. Changed: Call Mom, .* at 11:00\./);
+    expect(res.said).toMatch(/^(Done|Of course|Certainly|As you wish)\. Call Mom\. I'll remind you .* at 11:00\./);
     expect(res.task).toMatchObject({ change: "changed" });
     const s = await state();
     expect(s.tasks).toHaveLength(1);

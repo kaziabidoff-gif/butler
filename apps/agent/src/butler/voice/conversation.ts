@@ -3,7 +3,7 @@
  * only, so it goes when the Durable Object does, and is never written down.
  */
 import type { Topic } from "../ask/general";
-import type { When } from "./command";
+import type { Kind, When } from "./command";
 
 export const CONVERSATION_MS = 10 * 60_000;
 const MAX_TURNS = 6;
@@ -21,11 +21,11 @@ export interface VoiceTasks {
   /** New tasks added in this conversation. */
   made: number;
   /** The one that can still be undone or changed. */
-  last: { id: string; title: string; due: string } | null;
+  last: { id: string; title: string; due: string; remind: string | null; as: Kind } | null;
   /** What "Want the rest?" was offering. */
   rest?: string[];
   /** What the one short question was about. */
-  pending: ({ title: string; taskId: string | null } & When) | null;
+  pending: ({ title: string; taskId: string | null; as: Kind; dueAt: string | null } & When) | null;
 }
 export interface Conversation {
   voice: VoiceTasks;

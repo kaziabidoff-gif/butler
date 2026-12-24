@@ -6,7 +6,10 @@
 import type { Task, TalorysEvent } from "@talorys/shared";
 import type { Services } from "../../services/container";
 import { toLocalMinute } from "../../services/time";
+import { humanize } from "../ask/style";
+import { type Add, readCommand } from "../voice/command";
 import { parseDue } from "./parse";
+import { settle, whenText } from "./remind";
 import { confirmationText, describeWhen, reminderTime } from "./reminder";
 
 const EVENT_TYPE = "capture.note";
@@ -56,6 +59,13 @@ async function dateOne(
   if (!task || task.status === "done" || task.due_at) return;
 
   const timeZone = s.settings.get().timezone;
+  const said = readCommand(event.title, new Date(event.received_at), timeZone);
+  // "Remind me" names when to be reminded. A note that only names a deadline goes on below.
+  if (said?.kind === "add" && said.as !== "rule" && (said.problem || said.due || said.when.day || said.when.hour !== null || said.when.half)) {
+    await remindFromNote(s, event.id, task, said, now);
+    return;
+  }
+
   // Relative to when the note was spoken, not to when it is processed.
   const due = parseDue(event.title, new Date(event.received_at), timeZone);
   if (!due) return;
@@ -75,10 +85,32 @@ async function dateOne(
   s.notifications.create({ title: "Deadline set", body: confirmationText(event.title, due, reminder, now, timeZone, failure) });
 }
 
-/** Sets the reminder for a task recorded under `key`, so finishing the task also silences it. */
-async function remind(s: Services, key: string, title: string, due: Date, now: Date): Promise<{ reminder: Date | null; failure?: string }> {
+/** "Remind me ..." in a note: the time said, or the question for what is missing. */
+async function remindFromNote(s: Services, eventId: string, task: Task, said: Add, now: Date): Promise<void> {
   const timeZone = s.settings.get().timezone;
-  const reminder = reminderTime(due, now, timeZone);
+  const found = said.problem ? { ask: said.problem } : settle(said.when, now, timeZone);
+  const due = said.due ?? ("at" in found ? found.at : null);
+  const title = said.title || task.title;
+
+  s.db.transaction(() => {
+    s.db.run(`INSERT INTO butler_event_dates (event_id, task_id, created_at) VALUES (?, ?, ?)`, eventId, task.id, now.toISOString());
+    s.tasks.update(task.id, { title, ...(due ? { due_at: due.toISOString() } : {}) });
+  });
+
+  let body = `${title}. ${"ask" in found ? `${found.ask} No reminder is set yet.` : ""}`;
+  if ("at" in found) {
+    // A note that was slow to arrive is reminded straight away, never in the past.
+    const at = found.at > now ? found.at : new Date((Math.floor(now.getTime() / 60_000) + 1) * 60_000);
+    const { reminder } = await remind(s, eventId, title, due!, now, at);
+    body = reminder ? humanize(`${title}. I'll remind you ${whenText(reminder, timeZone)}.`, now, timeZone) : `${title}. The reminder could not be created.`;
+  }
+  s.notifications.create({ title: "Reminder", body });
+}
+
+/** Sets the reminder for a task recorded under `key`, so finishing the task also silences it. */
+async function remind(s: Services, key: string, title: string, due: Date, now: Date, at?: Date): Promise<{ reminder: Date | null; failure?: string }> {
+  const timeZone = s.settings.get().timezone;
+  const reminder = at ?? reminderTime(due, now, timeZone);
   if (!reminder) return { reminder };
   const id = await createReminder(s, `${title} (due ${describeWhen(due, timeZone)})`, reminder, timeZone);
   if (!id) return { reminder: null, failure: "it could not be created" };
@@ -86,12 +118,16 @@ async function remind(s: Services, key: string, title: string, due: Date, now: D
   return { reminder };
 }
 
-/** A reminder for a task that was spoken to the star, replacing any it already has. */
-export async function remindFor(s: Services, task: { id: string; title: string }, due: Date, now = new Date()): Promise<Date | null> {
+/**
+ * A reminder for a task spoken to the star or typed, replacing any it already has. It comes at
+ * `at` when the owner named a time, and by the deadline rule when not.
+ */
+export async function remindFor(s: Services, task: { id: string; title: string }, due: Date, now = new Date(), at?: Date): Promise<Date | null> {
+  ensureTable(s);
   await forgetReminder(s, task.id);
   const key = `voice:${task.id}`;
   s.db.run(`INSERT INTO butler_event_dates (event_id, task_id, created_at) VALUES (?, ?, ?)`, key, task.id, now.toISOString());
-  return (await remind(s, key, task.title, due, now)).reminder;
+  return (await remind(s, key, task.title, due, now, at)).reminder;
 }
 
 /** Removes the reminder that came with a spoken task, when the owner takes the task or time back. */

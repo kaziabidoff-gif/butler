@@ -1,6 +1,7 @@
 import { deadlineLabel, nextDeadline } from "../butler/deadline";
 import { useVoice } from "../butler/talk/Conversation";
 import { useBurn, useSlideUp } from "../butler/sky/burn";
+import { quickAdd } from "../butler/quickAdd";
 import { FlatStar } from "../butler/sky/Sky";
 import { WORDS } from "../butler/words";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
@@ -217,11 +218,14 @@ export default function TasksPage() {
   const create = useApiMutation(
     (payload: { title: string; due: QuickDue; priority: TaskPriority }) => {
       const due_at = resolveQuickDueAt(payload.due, tz);
-      return api("/tasks", { method: "POST", body: { title: payload.title, due_at, priority: payload.priority, project_id: projectId } });
+      const { path, body } = quickAdd({ title: payload.title, due_at, priority: payload.priority, project_id: projectId }, tz);
+      return api<{ say?: string }>(path, { method: "POST", body });
     },
     {
       invalidate: taskDataKeys,
-      onSuccess: (_res, payload) => {
+      onSuccess: (res, payload) => {
+        // When the reminder will come, said back.
+        if (res.say) toast(res.say);
         setQuick("");
         setQuickPriority("medium");
         const targetTab = resolveTargetCategoryAfterQuickAdd(tab, payload.due);

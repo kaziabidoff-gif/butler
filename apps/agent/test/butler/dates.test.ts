@@ -118,7 +118,7 @@ describe("reminderTime", () => {
     expect(remind("2026-12-25T07:00", "2026-12-24T23:00")).toBe("2026-12-25T06:00");
   });
   it("is nothing when every choice has passed", () => {
-    expect(remind("2026-12-24T23:59", "2026-12-24T23:30")).toBeNull();
+    expect(remind("2026-12-24T23:59", "2026-12-25T00:00")).toBeNull();
     expect(remind("2026-12-24T09:00", "2026-12-24T10:00")).toBeNull();
   });
   it("crosses the year", () => {

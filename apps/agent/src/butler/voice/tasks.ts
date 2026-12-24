@@ -2,10 +2,11 @@
  * The one thing the star may change: a task with a reminder, and undo or correct the task it
  * just added. Only the words heard from the owner reach this, and no model takes part.
  */
-import { getZonedParts, zonedTimeToUtc } from "@talorys/shared";
+import { getZonedParts } from "@talorys/shared";
 import type { Services } from "../../services/container";
 import { forgetReminder, remindFor } from "../dates/apply";
-import { inHalf, readCommand, readWhen, type When } from "./command";
+import { dueText, settle, whenText } from "../dates/remind";
+import { type Half, type Heard, inHalf, type Kind, nextDay, readCommand, readWhen, type When } from "./command";
 import type { VoiceTasks } from "./conversation";
 
 const MAX_NEW = 10;
@@ -16,57 +17,48 @@ export interface Change {
   title: string;
   when?: string;
 }
+interface Plan {
+  title: string;
+  as: Kind;
+  when: When;
+  /** The deadline of an `own` reminder. */
+  dueAt: string | null;
+}
 export interface Reply {
   say: string;
   task?: Change;
 }
 
-const format = (date: Date, timeZone: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { timeZone, ...options }).format(date);
-const dayOf = (date: Date, timeZone: string) => format(date, timeZone, { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
-const timeOf = (date: Date, timeZone: string) => format(date, timeZone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const whenText = (date: Date, timeZone: string) => `${dayOf(date, timeZone)} at ${timeOf(date, timeZone)}`;
-
-const dueDate = (when: When, timeZone: string): Date => {
-  const [y, m, d] = when.day!.split("-").map(Number);
-  return zonedTimeToUtc(y!, m!, d!, when.hour!, when.minute, timeZone);
-};
-
-/** The one short question for what is still missing, or null when nothing is. */
-function question(when: When, timeZone: string): string | null {
-  if (!when.day) return when.hour === null ? "Which day and time?" : "Which day?";
-  if (when.hour === null) return `What time on ${format(dueDate({ ...when, hour: 12 }, timeZone), timeZone, { weekday: "long" })}?`;
-  if (!when.half) return when.hour === 12 ? "12 noon, or another time?" : `${when.hour} in the morning or in the evening?`;
-  return null;
-}
-
 /** Saves the task once it is complete, or asks for the rest. */
-async function save(s: Services, state: VoiceTasks, title: string, when: When, taskId: string | null, now: Date): Promise<Reply> {
+async function save(s: Services, state: VoiceTasks, plan: Plan, taskId: string | null, now: Date): Promise<Reply> {
   const timeZone = s.settings.get().timezone;
-  const ask = question(when, timeZone);
-  if (ask) {
-    state.pending = { ...when, title, taskId };
-    return { say: ask };
-  }
-  const due = dueDate(when, timeZone);
-  if (due <= now) {
-    state.pending = { day: null, hour: null, minute: 0, half: null, title, taskId };
-    return { say: "That time has passed. Which day and time?" };
+  const { title, as } = plan;
+  const found = settle(plan.when, now, timeZone, as === "rule");
+  if ("ask" in found) {
+    state.pending = { ...found.keep, title, as, dueAt: plan.dueAt, taskId };
+    return { say: found.ask };
   }
   state.pending = null;
+  const due = as === "own" ? new Date(plan.dueAt!) : found.at;
+  const at = as === "rule" ? undefined : found.at;
   const iso = due.toISOString();
   const said = `${title}, ${whenText(due, timeZone)}`;
 
-  const same = s.tasks.list({ status: "open", limit: 500 }).find((t) => t.id !== taskId && t.due_at === iso && t.title.toLowerCase() === title.toLowerCase());
+  const same = !taskId && s.tasks.list({ status: "open", limit: 500 }).find((t) => t.due_at === iso && t.title.toLowerCase() === title.toLowerCase());
   if (same) return { say: `You already have that: ${said}. Nothing added.` };
   if (!taskId && state.made >= MAX_NEW) return { say: `That's ${MAX_NEW} new tasks in this conversation. Start another to add more.` };
 
   const task = taskId ? s.tasks.update(taskId, { due_at: iso }) : s.tasks.create({ title, due_at: iso });
   if (!taskId) state.made++;
-  state.last = { id: task.id, title: task.title, due: iso };
-  const reminder = await remindFor(s, task, due, now);
+  const reminder = await remindFor(s, task, due, now, at);
+  state.last = { id: task.id, title: task.title, due: iso, remind: reminder?.toISOString() ?? null, as };
   const after = reminder ? `I'll remind you ${whenText(reminder, timeZone)}.` : "No reminder, as the reminder times have already passed.";
+  const lead =
+    as === "rule" ? `${taskId ? "Changed" : "Added"}: ${said}.`
+    : as === "own" && !taskId ? `${task.title}, due ${dueText(due, timeZone)}.`
+    : `${task.title}.`;
   return {
-    say: `${taskId ? "Changed" : "Added"}: ${said}. ${after}`,
+    say: `${lead} ${after}`,
     task: { change: taskId ? "changed" : "added", title: task.title, when: whenText(due, timeZone) },
   };
 }
@@ -82,6 +74,24 @@ export async function undo(s: Services, state: VoiceTasks): Promise<string | nul
   return last.title;
 }
 
+const dayPart = (date: Date, timeZone: string) => {
+  const p = getZonedParts(date, timeZone);
+  return { day: `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`, hour: p.hour, minute: p.minute, half: (p.hour < 12 ? "am" : "pm") as Half };
+};
+
+/** A new day or time laid over the one there was. "11" keeps its morning or evening. */
+function moved(was: When, answer: Heard): When {
+  const when: When = { ...was, day: answer.day ?? was.day };
+  if (answer.midnight && was.day) when.day = nextDay(was.day);
+  if (answer.hour !== null) {
+    const half = answer.half ?? (answer.hour > 12 ? "pm" : was.half!);
+    Object.assign(when, { hour: answer.half || answer.hour > 12 ? answer.hour : inHalf(answer.hour, half), minute: answer.minute, half });
+  } else if (answer.half) {
+    Object.assign(when, { hour: inHalf(was.hour!, answer.half), half: answer.half });
+  }
+  return when;
+}
+
 /** What to say if these words were about adding, undoing or correcting; null if they were not. */
 export async function handleTaskWords(s: Services, state: VoiceTasks, heard: string, now = new Date()): Promise<Reply | null> {
   const timeZone = s.settings.get().timezone;
@@ -89,8 +99,12 @@ export async function handleTaskWords(s: Services, state: VoiceTasks, heard: str
   const pending = state.pending;
 
   if (command?.kind === "add") {
+    if (command.problem) {
+      state.pending = null;
+      return { say: command.problem };
+    }
     if (!command.title) return { say: "Say what to remind you of, with the day and time." };
-    return save(s, state, command.title, command.when, null, now);
+    return save(s, state, { title: command.title, as: command.as, when: command.when, dueAt: command.due?.toISOString() ?? null }, null, now);
   }
 
   if (pending) {
@@ -98,12 +112,13 @@ export async function handleTaskWords(s: Services, state: VoiceTasks, heard: str
       state.pending = null;
       return { say: "All right, nothing saved." };
     }
-    const answer = readWhen(command?.kind === "change" ? command.rest : heard, now, timeZone, { bare: true });
+    const answer = readWhen(command?.kind === "change" || command?.kind === "remind" ? command.rest : heard, now, timeZone, { bare: true });
     // Anything else is a new question, and the old one is dropped.
     if (!answer.only) {
       state.pending = null;
     } else {
       const when: When = { day: answer.day ?? pending.day, hour: pending.hour, minute: pending.minute, half: pending.half };
+      if (answer.midnight && pending.day) when.day = nextDay(pending.day);
       if (answer.hour !== null) {
         Object.assign(when, { hour: answer.hour, minute: answer.minute, half: answer.half });
         if (!answer.half && pending.hour === null && pending.half) Object.assign(when, { hour: inHalf(answer.hour, pending.half), half: pending.half });
@@ -111,7 +126,7 @@ export async function handleTaskWords(s: Services, state: VoiceTasks, heard: str
         when.half = answer.half;
         if (when.hour !== null) when.hour = inHalf(when.hour, answer.half);
       }
-      return save(s, state, pending.title, when, pending.taskId, now);
+      return save(s, state, { title: pending.title, as: pending.as, when, dueAt: pending.dueAt }, pending.taskId, now);
     }
   }
 
@@ -120,22 +135,27 @@ export async function handleTaskWords(s: Services, state: VoiceTasks, heard: str
     return title ? { say: `Removed: ${title}.`, task: { change: "removed", title } } : { say: NOTHING_ADDED };
   }
 
-  if (command?.kind === "change") {
+  if (command?.kind === "change" || command?.kind === "remind") {
     const last = state.last;
     if (!last || !s.tasks.get(last.id)) return { say: NOTHING_ADDED };
     const answer = readWhen(command.rest, now, timeZone, { bare: true });
     if (!answer.only) return { say: "I can change its day or time, or undo it." };
-    const was = getZonedParts(new Date(last.due), timeZone);
-    const half = was.hour < 12 ? "am" : "pm";
-    const when: When = { day: answer.day ?? `${was.year}-${String(was.month).padStart(2, "0")}-${String(was.day).padStart(2, "0")}`, hour: was.hour, minute: was.minute, half };
-    if (answer.hour !== null) {
-      // "Change it to 11" keeps the morning or evening it already had.
-      Object.assign(when, { hour: answer.half ? answer.hour : inHalf(answer.hour, half), minute: answer.minute, half: answer.half ?? half });
-      if (!answer.half && answer.hour > 12) when.hour = answer.hour;
-    } else if (answer.half) {
-      Object.assign(when, { hour: inHalf(was.hour, answer.half), half: answer.half });
+
+    if (command.kind === "remind") {
+      // Only the reminder moves. The deadline stays where it is.
+      const when = moved(dayPart(new Date(last.remind ?? last.due), timeZone), answer);
+      // After a morning reminder, a bare "4" is more likely the afternoon, so ask.
+      if (!answer.half && answer.hour !== null && answer.hour < 7 && when.half === "am") Object.assign(when, { hour: answer.hour, half: null });
+      return save(s, state, { title: last.title, as: "own", when, dueAt: last.due }, last.id, now);
     }
-    return save(s, state, last.title, when, last.id, now);
+
+    // A reminder that was given its own time keeps it when the deadline moves.
+    if (last.as === "own" && last.remind) {
+      const due = settle(moved(dayPart(new Date(last.due), timeZone), answer), now, timeZone, true);
+      if ("ask" in due) return { say: "That time has passed. Which day and time?" };
+      return save(s, state, { title: last.title, as: "own", when: dayPart(new Date(last.remind), timeZone), dueAt: due.at.toISOString() }, last.id, now);
+    }
+    return save(s, state, { title: last.title, as: last.as, when: moved(dayPart(new Date(last.due), timeZone), answer), dueAt: null }, last.id, now);
   }
 
   return null;

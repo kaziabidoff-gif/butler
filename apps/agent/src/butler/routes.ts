@@ -4,6 +4,7 @@ import type { AppEnv } from "../api/app";
 import { AppError } from "../api/errors";
 import type { TalorysAgent } from "./agent";
 import { body } from "../api/middleware";
+import { typedSchema, typedTask } from "./dates/typed";
 import { generalSchema, readGeneral, saveGeneral, usedToday } from "./ask/general";
 import { headsUpSchema, nextHeadsUp, readHeadsUp, saveHeadsUp } from "./headsup/headsup";
 import { undo } from "./voice/tasks";
@@ -27,6 +28,14 @@ butlerRoutes.put("/butler/heads-up", async (c) => {
   // The running object is our subclass; the upstream app is typed with its own class.
   await (c.env.agent as TalorysAgent).armHeadsUp();
   return c.json({ ...readHeadsUp(s), timezone: s.settings.get().timezone, next_run: nextHeadsUp(s) });
+});
+
+/** The task box, when what was typed asks to be reminded. */
+butlerRoutes.post("/butler/typed", async (c) => {
+  const s = c.env.agent.services;
+  const input = await body(c, typedSchema, 4096);
+  if (input.project_id && !s.projects.get(input.project_id)) throw new AppError("NOT_FOUND", "Project not found.");
+  return c.json(await typedTask(s, input), 201);
 });
 
 /** Settings > Voice: general questions, their daily limit and today's use. */

@@ -62,7 +62,7 @@ export const pulse = (beat: Beat, power?: number) => stage.emit(beat, power);
 export function beatForRequest(method: string, path: string, body: unknown, ok: boolean): Beat | null {
   if (method === "GET") return null;
   if (!ok) return "failed";
-  if (method === "POST" && path === "/tasks") return "added";
+  if (method === "POST" && (path === "/tasks" || path === "/butler/typed")) return "added";
   const done = (body as { status?: unknown } | undefined)?.status === "done";
   return method === "PATCH" && /^\/tasks\/[^/]+$/.test(path) && done ? "completed" : null;
 }

@@ -18,3 +18,16 @@ Order: 017, 019, 018, 020.
 - Automations' "Last night" section.
 - Settings: "Alarm before deadlines" and "Speak answers aloud".
 - The full-screen permission page. Approvals keep their own card.
+
+## 021: Remind me at the time I say
+
+Applies to voice, typed tasks and Butler Note.
+
+1. "Remind me to call Mom tomorrow at 5 pm": remind at exactly 5 pm.
+2. "Remind me in 20 minutes": remind then, even within an hour.
+3. "The demo is on Sunday, remind me on Saturday": due Sunday, reminder Saturday. Never swapped.
+4. A deadline with no reminder time keeps the current rule. Due within an hour: 10 minutes before, or straight away.
+5. A day but no time: 9 am. If passed today, ask for a time.
+
+Always say back when. "Remind me at 4 instead" changes only the reminder. Existing tasks' reminders are left alone.
+Order: after 020.

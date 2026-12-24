@@ -29,7 +29,7 @@ describe("asking for a reminder", () => {
   it("leaves out what was not said", () => {
     expect(add("Remind me to call Mom")).toMatchObject({ title: "Call Mom", when: { day: null, hour: null } });
     expect(add("Remind me to call Mom next week")).toMatchObject({ title: "Call Mom", when: { day: null } });
-    expect(add("Remind me to call Mom in 2 hours")).toMatchObject({ title: "Call Mom", when: { day: null, hour: null } });
+    expect(add("Remind me to call Mom in 2 hours")).toMatchObject({ title: "Call Mom", when: { day: "2026-12-24", hour: 20, half: "pm" } });
     expect(add("Remind me to call Mom on Friday")).toMatchObject({ when: { day: "2026-12-25", hour: null } });
   });
 

@@ -5,8 +5,15 @@ const HOUR_MS = 3_600_000;
 /**
  * 18:00 the day before; else 09:00 on the due day; else one hour before.
  * A choice counts only if it is still ahead and earlier than the due time.
+ * Due within the hour: 10 minutes before, or straight away if that has passed.
  */
 export function reminderTime(due: Date, now: Date, timeZone: string): Date | null {
+  if (due <= now) return null;
+  if (due.getTime() - now.getTime() <= HOUR_MS) {
+    const tenBefore = new Date(due.getTime() - HOUR_MS / 6);
+    // Reminders are kept to the minute, so "straight away" is the next one.
+    return tenBefore > now ? tenBefore : new Date((Math.floor(now.getTime() / 60_000) + 1) * 60_000);
+  }
   const d = getZonedParts(due, timeZone);
   const eve = new Date(Date.UTC(d.year, d.month - 1, d.day - 1));
   const choices = [
