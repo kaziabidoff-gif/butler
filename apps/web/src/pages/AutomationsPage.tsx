@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { type Automation, type AutomationKind, type AutomationRun, type ScheduleSpec, getZonedParts, scheduleSpecSchema, upcomingRuns } from "@talorys/shared";
 import { AlarmClock, Bell, Bot, CalendarClock, ChevronDown, History, ListChecks, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { HeadsUpCard } from "../butler/HeadsUpCard";
 import { Badge, Button, Card, ConfirmDialog, Dialog, EmptyState, ErrorNotice, Input, Label, PageHeader, Select, Skeleton, Spinner, Switch, Textarea } from "../components/ui";
 import { keys, useApiMutation, useAutomationRuns, useAutomations } from "../hooks/queries";
 import { api } from "../lib/api";
@@ -156,6 +157,8 @@ export default function AutomationsPage() {
           </Button>
         }
       />
+
+      <HeadsUpCard />
 
       {error ? (
         <ErrorNotice error={error} onRetry={() => void refetch()} />
