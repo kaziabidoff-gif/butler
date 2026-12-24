@@ -59,6 +59,7 @@ async function ask(src: { id: string; token: string }, question: unknown, opts: 
 }
 
 beforeEach(async () => {
+  await inAgent((a) => a.services.settings.setJson("butler.voice.style", { at: Date.now(), since: 0, opening: -1 }));
   calls = [];
   toolCalls = 0;
   reply = async () => "Do the report first.";
@@ -148,7 +149,7 @@ describe("who may ask", () => {
 });
 
 describe("every reply", () => {
-  it("is short plain text with the title once and no ids, errors included", async () => {
+  it("is short plain text with no ids, and errors stay plain", async () => {
     const asker = await source("Ask Butler", ["butler.ask"]);
     const capture = await source("Butler Note", ["capture.note"]);
     const replies = [
@@ -162,10 +163,20 @@ describe("every reply", () => {
     ];
     for (const r of replies) {
       expect(r.type).toContain("text/plain");
-      expect(r.text.split("Mr. Fool")).toHaveLength(2);
+      expect(r.text.split("Mr. Fool").length).toBeLessThanOrEqual(2);
       expect(r.text).not.toMatch(/[*_`#{}[\]]|[0-9a-f]{8}-[0-9a-f]{4}|tev_/);
       expect(r.text.length).toBeLessThanOrEqual(420);
     }
+  });
+
+  it("greets once, says times as people do, and uses the title for something overdue", async () => {
+    const asker = await source("Ask Butler", ["butler.ask"]);
+    await inAgent((a) => a.services.settings.delete("butler.voice.style"));
+    expect((await ask(asker, "what is overdue")).text).toMatch(/^Good (morning|afternoon|evening), Mr\. Fool\. One thing overdue: /);
+    const next = (await ask(asker, "what is overdue")).text;
+    expect(next).toMatch(/^One thing overdue: .*Mr\. Fool\./);
+    expect(next).not.toMatch(/\d{2}:\d{2}/);
+    expect((await ask(asker, "hi", { token: "tev_wrong" })).text).not.toContain("Mr. Fool");
   });
 
   it("is still plain text when something breaks inside", async () => {
@@ -176,12 +187,12 @@ describe("every reply", () => {
       });
     });
     const res = await ask(asker, "what is overdue");
-    expect(res).toMatchObject({ status: 500, text: "Mr. Fool. Something went wrong, so I couldn't answer." });
+    expect(res).toMatchObject({ status: 500, text: "Something went wrong, so I couldn't answer." });
   });
 
   it("declines to add or change anything and points to Butler Note", async () => {
     const res = await ask(await source("Ask Butler", ["butler.ask"]), "add buy milk to my tasks");
-    expect(res.text).toBe("Mr. Fool. I can't do that by voice yet. Butler Note can save it.");
+    expect(res.text).toBe("I can't do that by voice yet. Butler Note can save it.");
     expect(calls).toHaveLength(0);
   });
 });
@@ -189,7 +200,7 @@ describe("every reply", () => {
 describe("answering with the model", () => {
   it("gives it open tasks only, as data, with no tools", async () => {
     const res = await ask(await source("Ask Butler", ["butler.ask"]), "which should I do first?");
-    expect(res).toMatchObject({ status: 200, text: "Mr. Fool. Do the report first." });
+    expect(res).toMatchObject({ status: 200, text: "Do the report first." });
     expect([calls.length, toolCalls]).toEqual([1, 0]);
     const sent = JSON.stringify(calls[0]);
     // Titles travel as data in the message, never as part of the instructions.
@@ -208,7 +219,7 @@ describe("answering with the model", () => {
 
   it("speaks plain text", async () => {
     reply = async () => "**Report** first.\n\n- then `rest`";
-    expect((await ask(await source("Ask Butler", ["butler.ask"]), "what first?")).text).toBe("Mr. Fool. Report first. then rest");
+    expect((await ask(await source("Ask Butler", ["butler.ask"]), "what first?")).text).toBe("Report first. then rest");
   });
 
   it("respects the daily AI limit", async () => {
@@ -229,7 +240,7 @@ describe("answering with the model", () => {
     };
     const res = await ask(await source("Ask Butler", ["butler.ask"]), "what first?");
     expect(res.status).toBe(200);
-    expect(res.text).toBe("Mr. Fool. I couldn't work that out just now. Ask what is due today, tomorrow or this week.");
+    expect(res.text).toBe("I couldn't work that out just now. Ask what is due today, tomorrow or this week.");
   });
 
   it("writes no task, note, memory, reminder, notification or event", async () => {

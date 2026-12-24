@@ -65,6 +65,7 @@ beforeEach(async () => {
     agent.services.db.run("DELETE FROM tal_notes");
     agent.services.tasks.create({ title: "write the report", due_at: new Date(Date.now() - 3_600_000).toISOString() });
     agent.resetVoiceRate();
+    agent.services.settings.setJson("butler.voice.style", { at: Date.now(), since: 0, opening: -1 });
     vi.spyOn(agent, "transcriber").mockReturnValue(async (audio) => {
       uploads.push(audio);
       return heard();
@@ -90,7 +91,7 @@ describe("talking to the star", () => {
     const res = await send(wav());
     expect(res.status).toBe(200);
     expect(res.body.heard).toBe("What is overdue?");
-    expect(res.body.answer).toMatch(/^Mr\. Fool\. 1 task overdue: write the report/);
+    expect(res.body.answer).toMatch(/^One thing overdue: write the report.*Mr\. Fool\./);
     expect(uploads[0]).toEqual(wav());
   });
 
@@ -171,10 +172,32 @@ async function model(pieces: string[]) {
   return asked;
 }
 
+describe("a long list", () => {
+  beforeEach(async () => {
+    await inAgent((a) => {
+      a.services.db.run("DELETE FROM tal_tasks");
+      for (let i = 1; i <= 5; i++) a.services.tasks.create({ title: `thing ${i}`, due_at: inDays(1) });
+    });
+    heard = async () => "What is due tomorrow?";
+  });
+
+  it("reads three, then the rest when asked", async () => {
+    expect((await send(wav())).body.answer).toMatch(/^5 things tomorrow: (thing \d at 12:00; ){2}thing \d at 12:00\. Want the rest\?$/);
+    heard = async () => "Yes please.";
+    expect((await send(wav())).body.answer).toMatch(/^thing \d at 12:00; thing \d at 12:00\.$/);
+  });
+
+  it("leaves it when the answer is no", async () => {
+    await send(wav());
+    heard = async () => "No thanks.";
+    expect((await send(wav())).body.answer).toBe("All right.");
+  });
+});
+
 describe("ending a conversation", () => {
   it.each(["That's all.", "Stop.", "Goodbye!", "Okay, that is all, thank you.", "Good bye"])("ends on %j", async (words) => {
     heard = async () => words;
-    expect((await send(wav())).body).toMatchObject({ end: true, says: [] });
+    expect((await send(wav())).body).toMatchObject({ end: true, says: ["Goodbye, Mr. Fool."] });
   });
 
   it.each(["Thank you.", "you", "Thanks for watching!"])("ignores %j, which silence can produce", async (words) => {
@@ -213,7 +236,7 @@ describe("follow-up questions", () => {
   it.each(["And tomorrow?", "What about tomorrow?", "So, how about tomorrow then?"])("answers %j by code", async (words) => {
     const asked = await model(["A model should not be needed."]);
     heard = async () => words;
-    expect((await send(wav())).body.answer).toBe("Mr. Fool. 1 task due tomorrow: call the bank at 12:00.");
+    expect((await send(wav())).body.answer).toBe("One thing tomorrow: call the bank at 12:00.");
     expect(asked).toEqual([]);
   });
 
@@ -252,7 +275,7 @@ describe("speaking the first sentence early", () => {
   it("sends one sentence at a time, at most two, with the title once", async () => {
     await model(["The report is due", " first, at 3.30 p.m. today, Mr. Fool. Then the", " bank. A third sentence. "]);
     heard = async () => "what should I do first";
-    expect((await send(wav())).body.says).toEqual(["Mr. Fool. The report is due first, at 3.30 p.m. today,", "Then the bank."]);
+    expect((await send(wav())).body.says).toEqual(["The report is due first, at 3.30 p.m. today,", "Then the bank."]);
   });
 
   it("says something when the model says nothing", async () => {

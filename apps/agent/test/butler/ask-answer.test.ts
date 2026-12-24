@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AIProvider } from "../../src/ai/provider";
 import { answerDateQuestion, asksToChange } from "../../src/butler/ask/answer";
 import { ANSWER_DEADLINE_MS, withDeadline } from "../../src/butler/ask/model";
-import { OWNER_TITLE, speakable } from "../../src/butler/ask/speech";
+import { OWNER_TITLE, plain } from "../../src/butler/ask/speech";
 
 const TZ = "Asia/Dhaka";
 const at = (local: string) => new Date(`${local}:00+06:00`);
@@ -23,24 +23,24 @@ const answer = (q: string, tasks = TASKS, now = NOW) => answerDateQuestion(q, ta
 
 describe("answerDateQuestion", () => {
   it("answers what is due today, and mentions what is overdue", () => {
-    expect(answer("What is due today?")).toBe("1 task due today: report due Friday at 17:00. Also 2 tasks are overdue.");
+    expect(answer("What is due today?")).toBe("One thing today: report due Friday at 17:00. Also 2 are overdue.");
   });
   it("answers tomorrow", () => {
-    expect(answer("what's due tomorrow")).toBe("1 task due tomorrow: call the bank.");
+    expect(answer("what's due tomorrow")).toBe("One thing tomorrow: call the bank.");
   });
   it("answers the next seven days, naming the day", () => {
     expect(answer("What do I have this week?")).toBe(
-      "3 tasks due in the next 7 days: report due Friday, today at 17:00; call the bank, Friday; renew card, Wednesday. Also 2 tasks are overdue.",
+      "3 things this week: report due Friday, today at 17:00; call the bank, Friday; renew card, Wednesday. Also 2 are overdue.",
     );
   });
   it("answers what is overdue", () => {
-    expect(answer("Anything overdue?")).toBe("2 tasks overdue: old invoice, since Tuesday 22 December; standup, since today at 09:00.");
+    expect(answer("Anything overdue?")).toBe("2 things overdue: old invoice, since Tuesday 22 December; standup, since today at 09:00.");
   });
   it("says when there is nothing", () => {
-    expect(answer("what is due today", [])).toBe("Nothing is due today.");
-    expect(answer("what is due tomorrow", [])).toBe("Nothing is due tomorrow.");
-    expect(answer("what is due this week", [])).toBe("Nothing is due in the next 7 days.");
-    expect(answer("what is overdue", [])).toBe("Nothing is overdue.");
+    expect(answer("what is due today", [])).toBe("Nothing today.");
+    expect(answer("what is due tomorrow", [])).toBe("Nothing tomorrow.");
+    expect(answer("what is due this week", [])).toBe("Nothing this week.");
+    expect(answer("what is overdue", [])).toBe("Nothing's overdue.");
   });
   it("uses the owner's day late at night", () => {
     // 00:30 Friday in Dhaka is still Thursday in UTC.
@@ -48,11 +48,17 @@ describe("answerDateQuestion", () => {
   });
   it("crosses the year", () => {
     const eve = at("2026-12-31T23:00");
-    expect(answer("what is due tomorrow", [task("fireworks", "2027-01-01T23:59")], eve)).toBe("1 task due tomorrow: fireworks.");
+    expect(answer("what is due tomorrow", [task("fireworks", "2027-01-01T23:59")], eve)).toBe("One thing tomorrow: fireworks.");
   });
-  it("reads at most five, so the reply stays short", () => {
+  it("reads three and offers the rest, where there can be a reply", () => {
+    const many = Array.from({ length: 5 }, (_, i) => task(`t${i}`, "2026-12-24T23:59"));
+    let rest: string[] = [];
+    expect(answerDateQuestion("what is due today", many, NOW, TZ, (more) => (rest = more))).toBe("5 things today: t0; t1; t2. Want the rest?");
+    expect(rest).toEqual(["t3", "t4"]);
+  });
+  it("reads at most three, so the reply stays short", () => {
     const many = Array.from({ length: 11 }, (_, i) => task(`t${i}`, "2026-12-24T23:59"));
-    expect(answer("what is due today", many)).toBe("11 tasks due today: t0; t1; t2; t3; t4; and 6 more.");
+    expect(answer("what is due today", many)).toBe("11 things today: t0; t1; t2; and 8 more.");
   });
   it.each(["today", "tasks today", "what are my tasks today", "my deadlines this week", "What’s due today?", "Is anything overdue"])(
     "recognises %s",
@@ -84,21 +90,18 @@ describe("asksToChange", () => {
   );
 });
 
-describe("speakable", () => {
-  const times = (text: string) => text.split(OWNER_TITLE).length - 1;
-
-  it("addresses the owner exactly once", () => {
-    expect(speakable("Nothing is due today.")).toBe("Mr. Fool. Nothing is due today.");
-    expect(times(speakable("Mr. Fool, you should call Mr. Fool's bank, mr fool."))).toBe(1);
+describe("plain", () => {
+  it("takes the title out unless this answer may use it, and never leaves it first", () => {
+    expect(plain("Mr. Fool, you should call Mr. Fool's bank, mr fool.")).not.toContain(OWNER_TITLE);
+    expect(plain("Mr. Fool, you're free today.", true)).toBe("You're free today.");
+    expect(plain("You're free today, Mr. Fool.", true)).toBe("You're free today, Mr. Fool.");
   });
   it("removes Markdown, links, ids and tokens", () => {
-    const out = speakable(
-      "## Today\n- **report** [form](https://x.test/a) `now` 3f2b8c1a-9d4e-4f6a-8b2c-1a2b3c4d5e6f tev_abc123DEF https://x.test",
-    );
-    expect(out).toBe("Mr. Fool. Today report form now");
+    const out = plain("## Today\n- **report** [form](https://x.test/a) `now` 3f2b8c1a-9d4e-4f6a-8b2c-1a2b3c4d5e6f tev_abc123DEF https://x.test");
+    expect(out).toBe("Today report form now");
   });
   it("stays short and ends on a whole word", () => {
-    const out = speakable("word ".repeat(300));
+    const out = plain("word ".repeat(300));
     expect(out.length).toBeLessThanOrEqual(420);
     expect(out.endsWith("word.")).toBe(true);
   });

@@ -63,3 +63,4 @@ Format: `YYYY-MM-DD task id: what changed`
 - Browser tests (`npm run test:e2e`) were not run: they create a local secrets file, `apps/agent/.dev.vars`. Some expect the old words and layout, so expect failures. Say if they should be run and updated.
 - 2026-12-24 019: on iPhone and iPad the microphone is reopened after every spoken answer and never left deaf; Settings > Voice shows the last 5 turns. Needs checking on a real iPhone.
 - 2026-12-24 018: the star and Ask Butler answer general questions with Workers AI, with nothing private sent along; a switch and a daily limit (50) under Settings > Voice.
+- 2026-12-24 020: Butler talks naturally: the answer first, the title rarely, one greeting, times said as people say them, short lists with "Want the rest?".

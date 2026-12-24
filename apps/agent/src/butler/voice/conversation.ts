@@ -22,6 +22,8 @@ export interface VoiceTasks {
   made: number;
   /** The one that can still be undone or changed. */
   last: { id: string; title: string; due: string } | null;
+  /** What "Want the rest?" was offering. */
+  rest?: string[];
   /** What the one short question was about. */
   pending: ({ title: string; taskId: string | null } & When) | null;
 }

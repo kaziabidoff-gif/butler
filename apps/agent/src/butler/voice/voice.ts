@@ -4,15 +4,16 @@
  * change is a reminder the owner asks for (tasks.ts). The audio is never stored or logged, and
  * the words are not either; the last few turns stay in memory for follow-ups.
  */
-import { OWNER_TITLE } from "@talorys/shared";
 import { AppError } from "../../api/errors";
 import { readRawBodyLimited } from "../../events/normalization";
 import type { Services } from "../../services/container";
 import type { AIProvider } from "../../ai/provider";
 import { ALLOWANCE_GONE, isAllowanceError, type Topic } from "../ask/general";
 import { ANSWER_DEADLINE_MS, withDeadline } from "../ask/model";
+import { MAX_READ } from "../ask/answer";
 import { respondInPieces } from "../ask/respond";
 import { plain } from "../ask/speech";
+import { goodbye, isPlain, type Kind, voicing } from "../ask/style";
 import type { Conversation, Conversations } from "./conversation";
 import { endsConversation, isFromSilence } from "./phrases";
 import { createSentences } from "./sentences";
@@ -26,6 +27,9 @@ const TRANSCRIBE_DEADLINE_MS = 15_000;
 const MAX_QUESTION = 500;
 const MAX_SENTENCES = 2;
 const MAX_GENERAL_SENTENCES = 3;
+/** An answer to "Want the rest?". */
+const YES = /^(?:(?:yes|yeah|yep|sure|okay|ok|please|go on|carry on|read them|read the rest|the rest|tell me the rest)[,.! ]*)+(?:please)?[.! ]*$/i;
+const NO = /^(?:no|nope|no thanks|no thank you|not now)[.! ]*$/i;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type Transcriber = (audio: Uint8Array, signal: AbortSignal) => Promise<string>;
@@ -98,7 +102,12 @@ export async function handleVoice(request: Request, deps: VoiceDeps): Promise<Re
   return lines(async (send) => {
     const end = endsConversation(heard);
     send({ type: "heard", heard });
-    if (end) send({ type: "end" });
+    if (end) {
+      const turn = voicing(s, "");
+      send({ type: "say", ...turn.line(goodbye, "plain") });
+      turn.done();
+      send({ type: "end" });
+    }
     else if (heard) await answer(deps, conversation, heard, ANSWER_DEADLINE_MS - (Date.now() - started), send);
     send({ type: "done" });
   });
@@ -106,39 +115,52 @@ export async function handleVoice(request: Request, deps: VoiceDeps): Promise<Re
 
 type Send = (line: object) => void;
 
-/** Sends the answer as it is ready: a few sentences, with the title on the first. */
+/** Sends the answer as it is ready: a few sentences, in Butler's manner. */
 async function answer(deps: VoiceDeps, conversation: Conversation, heard: string, deadlineMs: number, send: Send): Promise<void> {
   const sentences = createSentences();
   const said: string[] = [];
   let about: Topic = "tasks";
-  const say = (text: string, always = false) => {
-    const body = plain(text);
+  const turn = voicing(deps.services, heard);
+  const say = (text: string, kind: Kind = "answer", always = false) => {
+    const body = plain(text, turn.mayUseTitle);
     const most = about === "general" ? MAX_GENERAL_SENTENCES : MAX_SENTENCES;
     if (!body || (!always && said.length >= most)) return;
     said.push(body);
-    send({ type: "say", text: said.length === 1 ? `${OWNER_TITLE}. ${body}` : body });
+    send({ type: "say", ...turn.line(body, isPlain(body) ? "plain" : kind) });
   };
+  const offered = conversation.voice.rest;
+  conversation.voice.rest = undefined;
   try {
+    if (offered && NO.test(heard)) return say("All right.", "plain");
+    if (offered && YES.test(heard)) {
+      const more = offered.slice(MAX_READ);
+      if (more.length) conversation.voice.rest = more;
+      return say(`${offered.slice(0, MAX_READ).join("; ")}.${more.length ? " Want the rest?" : ""}`);
+    }
     // Fixed rules first: adding, undoing and correcting never reach a model.
     const done = await handleTaskWords(deps.services, conversation.voice, heard);
     if (done) {
       if (done.task) send({ type: "task", ...done.task });
-      say(done.say);
+      say(done.say, done.task ? "confirm" : done.say.endsWith("?") ? "plain" : "answer");
       return;
     }
-    for await (const part of respondInPieces(deps.services, deps.provider, heard, deadlineMs, conversation.turns)) {
+    for await (const part of respondInPieces(deps.services, deps.provider, heard, deadlineMs, conversation.turns, turn.mayUseTitle)) {
       // Code answers are lists, not prose, so they are not cut or counted.
       if ("about" in part) about = part.about;
-      else if ("whole" in part) say(part.whole);
+      else if ("whole" in part) {
+        conversation.voice.rest = part.rest;
+        say(part.whole);
+      }
       else if ("piece" in part) for (const sentence of sentences.push(part.piece)) say(sentence);
       else {
         // What is left of the answer comes before what is added to it.
         say(sentences.rest());
-        say(part.after, true);
+        say(part.after, "plain", true);
       }
     }
     say(sentences.rest());
   } finally {
+    turn.done();
     if (said.length) conversation.add({ question: heard, answer: said.join(" "), about });
   }
 }

@@ -274,6 +274,20 @@ async function expectClosed(s: ReturnType<typeof setup>, phase: string, message:
 }
 
 describe("ending", () => {
+  it("speaks the goodbye before it closes, saying times as people do", async () => {
+    const s = setup();
+    await s.start();
+    await s.say();
+    s.turns[0]!.line({ type: "heard", heard: "that's all" });
+    s.turns[0]!.line({ type: "say", text: "Goodbye at 17:00.", spoken: "Goodbye at 5." });
+    s.turns[0]!.line({ type: "end" });
+    s.turns[0]!.line({ type: "done" });
+    expect(s.talk.state()).toMatchObject({ phase: "speaking", answer: "Goodbye at 17:00." });
+    expect(s.replies[0]!.said).toEqual(["Goodbye at 5."]);
+    await s.finishSpeaking();
+    await expectClosed(s, "ended", "Goodbye");
+  });
+
   it("ends when the owner says goodbye", async () => {
     const s = setup();
     await s.start();

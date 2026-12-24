@@ -30,7 +30,7 @@ export interface TaskChange {
   title: string;
   when?: string;
 }
-export type Line = ({ type: "task" } & TaskChange) | { type: "heard"; heard: string } | { type: "say"; text: string } | { type: "end" } | { type: "done" };
+export type Line = ({ type: "task" } & TaskChange) | { type: "heard"; heard: string } | { type: "say"; text: string; spoken?: string } | { type: "end" } | { type: "done" };
 /** Milliseconds from the end of the owner's speech to the start of the voice, step by step. */
 export interface Timing {
   pause: number;
@@ -251,6 +251,8 @@ export function createTalk(deps: TalkDeps) {
     let saidAt = sent;
     let reply: Reply | undefined;
     let complete = false;
+    /** Set by a goodbye, which is spoken before the conversation closes. */
+    let ending = false;
     clearTimeout(quietTimer);
     clearTimeout(deadTimer);
     clearTimeout(silentTimer);
@@ -272,7 +274,10 @@ export function createTalk(deps: TalkDeps) {
       } else if (line.type === "heard") {
         heardAt = deps.now();
         if (line.heard) set({ heard: line.heard, answer: "" });
-      } else if (line.type === "end") end("Goodbye.");
+      } else if (line.type === "end") {
+        ending = true;
+        if (!reply) end("Goodbye.");
+      }
       else if (line.type === "say") {
         if (!reply) {
           saidAt = deps.now();
@@ -288,13 +293,15 @@ export function createTalk(deps: TalkDeps) {
             done: () => {
               if (!current()) return;
               log("voice ended");
+              if (ending) return end("Goodbye.");
               listen(true, ECHO_MS);
             },
           });
           set({ phase: "speaking", answer: line.text });
           deps.beat("completed", undefined);
         } else set({ answer: `${state.answer} ${line.text}` });
-        reply.add(line.text);
+        // The screen keeps exact dates and times; the voice says them as people do.
+        reply.add(line.spoken ?? line.text);
       } else {
         complete = true;
         if (reply) reply.close();

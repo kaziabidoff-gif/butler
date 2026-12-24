@@ -12,7 +12,8 @@ import { readRawBodyLimited } from "../../events/normalization";
 import type { Services } from "../../services/container";
 import { ANSWER_DEADLINE_MS } from "./model";
 import { respond } from "./respond";
-import { speakable } from "./speech";
+import { plain } from "./speech";
+import { isPlain, voicing } from "./style";
 
 /** A source may ask only if this is the one event type it allows. */
 export const ASK_EVENT_TYPE = "butler.ask";
@@ -45,7 +46,7 @@ export interface AskDeps {
 }
 
 function reply(status: number, text: string): Response {
-  return new Response(speakable(text), {
+  return new Response(text, {
     status,
     headers: {
       "content-type": "text/plain; charset=utf-8",
@@ -104,8 +105,11 @@ export async function handleAsk(request: Request, sourceId: string, deps: AskDep
     if (!current || current.credential_revision !== row.credential_revision) return notYou();
     if (!mayAsk(current)) return notAllowed();
 
-    const answer = await respond(s, deps.provider, question, ANSWER_DEADLINE_MS - (Date.now() - started));
-    return reply(200, answer);
+    const turn = voicing(s, question);
+    const answer = plain(await respond(s, deps.provider, question, ANSWER_DEADLINE_MS - (Date.now() - started), turn.mayUseTitle), turn.mayUseTitle);
+    const line = turn.line(answer, isPlain(answer) ? "plain" : "answer");
+    turn.done();
+    return reply(200, line.spoken ?? line.text);
   } catch (error) {
     console.error("butler.ask.failed", error instanceof AppError ? error.code : "unexpected");
     return reply(500, "Something went wrong, so I couldn't answer.");

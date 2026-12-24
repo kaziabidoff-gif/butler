@@ -7,7 +7,7 @@ export interface AskTask {
 }
 
 /** Few enough to listen to. */
-const MAX_READ = 5;
+export const MAX_READ = 3;
 
 const ASK = "(?:(?:what|what's|whats|what is|what are|which tasks are|what tasks are|is anything|is there anything|anything|do i have anything|what do i have|what have i got|what do i have to do|what is on|what's on|am i) )?";
 const MINE = "(?:(?:is |are )?(?:my )?(?:(?:tasks?|deadlines?) )?)";
@@ -33,9 +33,16 @@ export function spokenTitle(title: string): string {
   return flat.length > 60 ? `${flat.slice(0, 57).trimEnd()} and so on` : flat;
 }
 
-const count = (n: number) => `${n} ${n === 1 ? "task" : "tasks"}`;
+const count = (n: number) => (n === 1 ? "One thing" : `${n} things`);
 
-export function answerDateQuestion(question: string, tasks: readonly AskTask[], now: Date, timeZone: string): string | null {
+/** With `onRest` the answer ends "Want the rest?" and the rest is handed over to be read later. */
+export function answerDateQuestion(
+  question: string,
+  tasks: readonly AskTask[],
+  now: Date,
+  timeZone: string,
+  onRest?: (rest: string[]) => void,
+): string | null {
   const q = normalize(question).replace(LEADING, "").replace(TRAILING, "");
   const span = DAY_QUESTION.exec(q)?.[1];
   if (!span && !OVERDUE_QUESTION.test(q)) return null;
@@ -61,17 +68,19 @@ export function answerDateQuestion(question: string, tasks: readonly AskTask[], 
   const overdue = dated.filter((t) => t.due < now);
 
   const list = (heading: string, items: typeof dated, describe: (t: (typeof dated)[number]) => string) => {
-    const rest = items.length - MAX_READ;
-    const read = items.slice(0, MAX_READ).map(describe);
-    if (rest > 0) read.push(`and ${rest} more`);
-    return `${count(items.length)} ${heading}: ${read.join("; ")}.`;
+    const all = items.map(describe);
+    const read = all.slice(0, MAX_READ);
+    const more = all.length - read.length;
+    if (more > 0 && !onRest) read.push(`and ${more} more`);
+    const said = `${count(items.length)} ${heading}: ${read.join("; ")}.`;
+    if (more <= 0 || !onRest) return said;
+    onRest(all.slice(MAX_READ));
+    return `${said} Want the rest?`;
   };
-  const alsoOverdue = overdue.length
-    ? ` Also ${count(overdue.length)} ${overdue.length === 1 ? "is" : "are"} overdue.`
-    : "";
+  const alsoOverdue = overdue.length ? ` Also ${overdue.length === 1 ? "one is" : `${overdue.length} are`} overdue.` : "";
 
   if (!span) {
-    if (!overdue.length) return "Nothing is overdue.";
+    if (!overdue.length) return "Nothing's overdue.";
     return list("overdue", overdue, (t) => {
       const day = isToday(t.due) ? "today" : format(t.due, { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
       return `${t.title}, since ${day}${time(t.due)}`;
@@ -79,14 +88,14 @@ export function answerDateQuestion(question: string, tasks: readonly AskTask[], 
   }
 
   const [from, to, label] =
-    span === "today" ? [0, 1, "today"] : span === "tomorrow" ? [1, 2, "tomorrow"] : [0, 7, "in the next 7 days"];
+    span === "today" ? [0, 1, "today"] : span === "tomorrow" ? [1, 2, "tomorrow"] : [0, 7, "this week"];
   const items = dated.filter((t) => t.due >= now && t.due >= dayStart(from as number) && t.due < dayStart(to as number));
   const main = items.length
-    ? list(`due ${label}`, items, (t) => {
+    ? list(label as string, items, (t) => {
         if (span !== "this week") return `${t.title}${time(t.due)}`;
         const day = isToday(t.due) ? "today" : format(t.due, { weekday: "long" });
         return `${t.title}, ${day}${time(t.due)}`;
       })
-    : `Nothing is due ${label}.`;
+    : `Nothing ${label}.`;
   return span === "tomorrow" ? main : `${main}${alsoOverdue}`;
 }
