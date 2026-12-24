@@ -146,15 +146,6 @@ p.text-danger::before {
   opacity: 0;
   border: 2px solid #dec48f;
 }
-/* The moving star takes its size from its place, and must not be cut off on its way in. */
-.butler-hero .butler-orb .butler-emblem {
-  --emblem: var(--star);
-  margin-block: 0;
-}
-[data-conversation] .butler-hero {
-  overflow-x: clip;
-  overflow-y: visible;
-}
 /* The top bar's star: a soft glow only, so it stays crisp at 24px. */
 .butler-small {
   --emblem: 24px;
@@ -280,6 +271,15 @@ p.text-danger::before {
 .butler-orb[data-phase="ended"] .butler-art,
 .butler-orb[data-phase="error"] .butler-art {
   opacity: 0.4;
+}
+/* The moving star takes its size from its place, and must not be cut off on its way in. */
+.butler-hero .butler-orb .butler-emblem {
+  --emblem: var(--star);
+  margin-block: 0;
+}
+[data-conversation] .butler-hero {
+  overflow-x: clip;
+  overflow-y: visible;
 }
 /* The strip sits above the phone's tab bar, and on the keyboard when the tab bar is away. */
 @media (max-width: 767px) {
