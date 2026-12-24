@@ -5,6 +5,7 @@ import { AppError } from "../api/errors";
 import type { TalorysAgent } from "./agent";
 import { body } from "../api/middleware";
 import { headsUpSchema, nextHeadsUp, readHeadsUp, saveHeadsUp } from "./headsup/headsup";
+import { handleVoice } from "./voice/voice";
 
 export const butlerRoutes = new Hono<AppEnv>();
 
@@ -24,4 +25,16 @@ butlerRoutes.put("/butler/heads-up", async (c) => {
   // The running object is our subclass; the upstream app is typed with its own class.
   await (c.env.agent as TalorysAgent).armHeadsUp();
   return c.json({ ...readHeadsUp(s), timezone: s.settings.get().timezone, next_run: nextHeadsUp(s) });
+});
+
+butlerRoutes.post("/butler/voice", async (c) => {
+  const agent = c.env.agent as TalorysAgent;
+  return c.json(
+    await handleVoice(c.req.raw, {
+      services: agent.services,
+      transcribe: agent.transcriber(),
+      provider: () => agent.aiProvider(),
+      rate: agent.voiceRate,
+    }),
+  );
 });

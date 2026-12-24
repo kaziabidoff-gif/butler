@@ -3,6 +3,7 @@ import { ASK_PATH, AskGuard, handleAsk } from "./ask/route";
 import { applySpokenDates, silenceFinished } from "./dates/apply";
 import { armHeadsUp, type HeadsUpScheduler, runHeadsUp } from "./headsup/headsup";
 import { preferDarkTheme } from "./theme";
+import { type Transcriber, VoiceRate, workersAiTranscriber } from "./voice/voice";
 
 /**
  * The upstream agent with Butler behaviour added. It keeps the name `TalorysAgent`
@@ -10,6 +11,16 @@ import { preferDarkTheme } from "./theme";
  */
 export class TalorysAgent extends UpstreamAgent {
   private readonly askGuard = new AskGuard();
+  voiceRate = new VoiceRate();
+
+  /** Speech to text, when Workers AI is there to do it. */
+  transcriber(): Transcriber | null {
+    return this.env.AI && !this.services.settings.get().demoMode ? workersAiTranscriber(this.env.AI) : null;
+  }
+
+  resetVoiceRate(): void {
+    this.voiceRate = new VoiceRate();
+  }
 
   override async onStart(): Promise<void> {
     await super.onStart();

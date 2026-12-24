@@ -10,8 +10,8 @@ import type { EventSourceRow } from "../../db/repositories/event-sources";
 import { EventAuthThrottler, verifyEventBearerToken } from "../../events/authentication";
 import { readRawBodyLimited } from "../../events/normalization";
 import type { Services } from "../../services/container";
-import { answerDateQuestion, asksToChange } from "./answer";
-import { ANSWER_DEADLINE_MS, answerWithModel } from "./model";
+import { ANSWER_DEADLINE_MS } from "./model";
+import { respond } from "./respond";
 import { speakable } from "./speech";
 
 /** A source may ask only if this is the one event type it allows. */
@@ -104,13 +104,7 @@ export async function handleAsk(request: Request, sourceId: string, deps: AskDep
     if (!current || current.credential_revision !== row.credential_revision) return notYou();
     if (!mayAsk(current)) return notAllowed();
 
-    if (asksToChange(question)) return reply(200, "I can't do that by voice yet. Butler Note can save it.");
-
-    const tasks = s.tasks.list({ status: "open", limit: 500 });
-    const now = new Date();
-    const answer =
-      answerDateQuestion(question, tasks, now, s.settings.get().timezone) ??
-      (await answerWithModel(s, deps.provider(), question, tasks, now, ANSWER_DEADLINE_MS - (Date.now() - started)));
+    const answer = await respond(s, deps.provider, question, ANSWER_DEADLINE_MS - (Date.now() - started));
     return reply(200, answer);
   } catch (error) {
     console.error("butler.ask.failed", error instanceof AppError ? error.code : "unexpected");
