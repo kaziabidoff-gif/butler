@@ -148,3 +148,15 @@ export function parseDue(text: string, now: Date, timeZone: string): Date | null
     timeZone,
   );
 }
+
+/** Every day named anywhere in `text`, with where it was named. The caller decides what they mean. */
+export function findDays(text: string, now: Date, timeZone: string): { index: number; length: number; year: number; month: number; day: number }[] {
+  const p = getZonedParts(now, timeZone);
+  const today = day(p.year, p.month, p.day);
+  return PHRASES.flatMap((phrase) =>
+    [...text.matchAll(new RegExp(`(?<![\\w/.-])(?:${phrase.pattern})(?![\\w'’-])`, "gi"))].flatMap((m) => {
+      const date = phrase.resolve(m.slice(1), today);
+      return date ? [{ index: m.index, length: m[0].length, year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() }] : [];
+    }),
+  );
+}

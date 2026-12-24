@@ -95,7 +95,7 @@ describe("talking to the star", () => {
   });
 
   it("cannot change anything", async () => {
-    heard = async () => "Add a task to buy milk";
+    heard = async () => "Delete the report";
     const before = await counts();
     const res = await send(wav());
     expect(res.body.answer).toContain("I can't do that by voice yet.");
@@ -123,10 +123,10 @@ describe("talking to the star", () => {
     expect(uploads).toEqual([]);
   });
 
-  it("allows six a minute", async () => {
+  it("allows fifteen a minute", async () => {
     const statuses = [];
-    for (let i = 0; i < 7; i++) statuses.push((await send(wav())).status);
-    expect(statuses).toEqual([200, 200, 200, 200, 200, 200, 429]);
+    for (let i = 0; i < 16; i++) statuses.push((await send(wav())).status);
+    expect(statuses).toEqual([...Array(15).fill(200), 429]);
   });
 
   it("says when voice is unavailable or fails, and logs neither sound nor words", async () => {

@@ -19,7 +19,13 @@ const RING_LEVEL = 0.024;
 const RING_GAP = 150;
 
 export type Phase = "starting" | "listening" | "thinking" | "speaking" | "ended" | "error";
-export type Line = { type: "heard"; heard: string } | { type: "say"; text: string } | { type: "end" } | { type: "done" };
+/** A reminder the server just added, changed or removed at the owner's word. */
+export interface TaskChange {
+  change: "added" | "changed" | "removed";
+  title: string;
+  when?: string;
+}
+export type Line = ({ type: "task" } & TaskChange) | { type: "heard"; heard: string } | { type: "say"; text: string } | { type: "end" } | { type: "done" };
 /** Milliseconds from the end of the owner's speech to the start of the voice, step by step. */
 export interface Timing {
   pause: number;
@@ -35,6 +41,7 @@ export interface TalkState {
   /** Why it ended, or what went wrong. */
   message: string;
   timing: Timing | null;
+  task: TaskChange | null;
 }
 export interface Mic {
   stop(): void;
@@ -55,6 +62,8 @@ export interface TalkDeps {
   openMic(onSamples: (samples: Float32Array, rate: number) => void, onLost: () => void): Promise<Mic>;
   send(audio: Uint8Array<ArrayBuffer>, conversation: string, signal: AbortSignal, onLine: (line: Line) => void): Promise<void>;
   speaker: Speaker;
+  /** Takes back the reminder this conversation added. */
+  undo(conversation: string): Promise<void>;
   online(): boolean;
   document: Pick<Document, "hidden" | "addEventListener" | "removeEventListener">;
   beat(beat: Beat, power?: number): void;
@@ -74,7 +83,7 @@ const MIC_ERRORS: Record<string, string> = {
 };
 
 export function createTalk(deps: TalkDeps) {
-  let state: TalkState = { phase: "starting", heard: "", answer: "", message: "", timing: null };
+  let state: TalkState = { phase: "starting", heard: "", answer: "", message: "", timing: null, task: null };
   const listeners = new Set<() => void>();
   const conversation = deps.id();
   const ear = createEar();
@@ -169,7 +178,10 @@ export function createTalk(deps: TalkDeps) {
     const current = () => !over && mine === turn;
     const onLine = (line: Line) => {
       if (!current()) return;
-      if (line.type === "heard") {
+      if (line.type === "task") {
+        const { type: _, ...task } = line;
+        set({ task });
+      } else if (line.type === "heard") {
         heardAt = deps.now();
         if (line.heard) set({ heard: line.heard, answer: "" });
       } else if (line.type === "end") end("Goodbye.");
@@ -269,6 +281,17 @@ export function createTalk(deps: TalkDeps) {
     tap() {
       if (state.phase === "listening") done();
       else interrupt();
+    },
+    /** The Undo button. */
+    async undo() {
+      const task = state.task;
+      if (!task || task.change === "removed") return;
+      set({ task: { ...task, change: "removed" } });
+      try {
+        await deps.undo(conversation);
+      } catch (error) {
+        set({ task: null, answer: (error as Error).message });
+      }
     },
     /** End, Close and leaving the screen. */
     cancel() {

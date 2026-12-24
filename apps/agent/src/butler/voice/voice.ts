@@ -1,7 +1,8 @@
 /**
  * POST /api/butler/voice: the signed-in app sends one turn of a conversation and gets back, as
- * lines of JSON, the words heard and then the answer a sentence at a time. Read-only. The audio
- * and the words are never stored or logged; the last few turns stay in memory for follow-ups.
+ * lines of JSON, the words heard and then the answer a sentence at a time. The one thing it can
+ * change is a reminder the owner asks for (tasks.ts). The audio is never stored or logged, and
+ * the words are not either; the last few turns stay in memory for follow-ups.
  */
 import { OWNER_TITLE } from "@talorys/shared";
 import { AppError } from "../../api/errors";
@@ -14,11 +15,12 @@ import { plain } from "../ask/speech";
 import type { Conversation, Conversations } from "./conversation";
 import { endsConversation, isFromSilence } from "./phrases";
 import { createSentences } from "./sentences";
+import { handleTaskWords } from "./tasks";
 
 export const WHISPER_MODEL = "@cf/openai/whisper-large-v3-turbo";
 /** 16 kHz mono WAV is 32 kB a second, so this is a little over the 30 seconds the app records. */
 const MAX_AUDIO_BYTES = 1_100_000;
-const MAX_PER_MINUTE = 6;
+const MAX_PER_MINUTE = 15;
 const TRANSCRIBE_DEADLINE_MS = 15_000;
 const MAX_QUESTION = 500;
 const MAX_SENTENCES = 2;
@@ -112,6 +114,13 @@ async function answer(deps: VoiceDeps, conversation: Conversation, heard: string
     send({ type: "say", text: said.length === 1 ? `${OWNER_TITLE}. ${body}` : body });
   };
   try {
+    // Fixed rules first: adding, undoing and correcting never reach a model.
+    const done = await handleTaskWords(deps.services, conversation.voice, heard);
+    if (done) {
+      if (done.task) send({ type: "task", ...done.task });
+      say(done.say);
+      return;
+    }
     for await (const part of respondInPieces(deps.services, deps.provider, heard, deadlineMs, conversation.turns)) {
       // Code answers are lists, not prose, so they are not cut or counted.
       if ("whole" in part) say(part.whole);

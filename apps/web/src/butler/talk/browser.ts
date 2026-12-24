@@ -179,11 +179,19 @@ export async function sendAudio(audio: Uint8Array<ArrayBuffer>, conversation: st
   }
 }
 
+export async function undoTask(conversation: string): Promise<void> {
+  const res = await fetch("/api/butler/voice/undo", { method: "POST", credentials: "same-origin", headers: { [CSRF_HEADER]: "1", "x-butler-conversation": conversation } });
+  if (res.ok) return;
+  const body = (await res.json().catch(() => null)) as Partial<ApiErrorBody> | null;
+  throw new Error(body?.error?.message ?? "That couldn't be undone just now.");
+}
+
 export const newTalk = () =>
   createTalk({
     openMic,
     send: sendAudio,
     speaker: browserSpeaker(),
+    undo: undoTask,
     online: () => navigator.onLine,
     document,
     beat: pulse,

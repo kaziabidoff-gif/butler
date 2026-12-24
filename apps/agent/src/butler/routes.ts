@@ -5,6 +5,7 @@ import { AppError } from "../api/errors";
 import type { TalorysAgent } from "./agent";
 import { body } from "../api/middleware";
 import { headsUpSchema, nextHeadsUp, readHeadsUp, saveHeadsUp } from "./headsup/headsup";
+import { undo } from "./voice/tasks";
 import { handleVoice } from "./voice/voice";
 
 export const butlerRoutes = new Hono<AppEnv>();
@@ -36,4 +37,13 @@ butlerRoutes.post("/butler/voice", async (c) => {
     rate: agent.voiceRate,
     conversations: agent.conversations,
   });
+});
+
+/** The Undo button beside a reminder that was just set by voice. */
+butlerRoutes.post("/butler/voice/undo", async (c) => {
+  const agent = c.env.agent as TalorysAgent;
+  const added = agent.conversations.added(c.req.header("x-butler-conversation") ?? "");
+  const removed = added ? await undo(agent.services, added) : null;
+  if (!removed) throw new AppError("NOT_FOUND", "There's nothing left to undo.");
+  return c.json({ removed });
 });

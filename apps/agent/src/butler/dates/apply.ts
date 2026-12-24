@@ -71,18 +71,36 @@ async function dateOne(
     s.tasks.update(task.id, { due_at: due.toISOString() });
   });
 
-  let reminder = reminderTime(due, now, timeZone);
-  let failure: string | undefined;
-  if (reminder) {
-    const id = await createReminder(s, `${event.title} (due ${describeWhen(due, timeZone)})`, reminder, timeZone);
-    if (id) s.db.run(`UPDATE butler_event_dates SET automation_id = ? WHERE event_id = ?`, id, event.id);
-    else {
-      reminder = null;
-      failure = "it could not be created";
-    }
-  }
-
+  const { reminder, failure } = await remind(s, event.id, event.title, due, now);
   s.notifications.create({ title: "Deadline set", body: confirmationText(event.title, due, reminder, now, timeZone, failure) });
+}
+
+/** Sets the reminder for a task recorded under `key`, so finishing the task also silences it. */
+async function remind(s: Services, key: string, title: string, due: Date, now: Date): Promise<{ reminder: Date | null; failure?: string }> {
+  const timeZone = s.settings.get().timezone;
+  const reminder = reminderTime(due, now, timeZone);
+  if (!reminder) return { reminder };
+  const id = await createReminder(s, `${title} (due ${describeWhen(due, timeZone)})`, reminder, timeZone);
+  if (!id) return { reminder: null, failure: "it could not be created" };
+  s.db.run(`UPDATE butler_event_dates SET automation_id = ? WHERE event_id = ?`, id, key);
+  return { reminder };
+}
+
+/** A reminder for a task that was spoken to the star, replacing any it already has. */
+export async function remindFor(s: Services, task: { id: string; title: string }, due: Date, now = new Date()): Promise<Date | null> {
+  await forgetReminder(s, task.id);
+  const key = `voice:${task.id}`;
+  s.db.run(`INSERT INTO butler_event_dates (event_id, task_id, created_at) VALUES (?, ?, ?)`, key, task.id, now.toISOString());
+  return (await remind(s, key, task.title, due, now)).reminder;
+}
+
+/** Removes the reminder that came with a spoken task, when the owner takes the task or time back. */
+export async function forgetReminder(s: Services, taskId: string): Promise<void> {
+  ensureTable(s);
+  const key = `voice:${taskId}`;
+  const row = s.db.one<{ automation_id: string | null }>(`SELECT automation_id FROM butler_event_dates WHERE event_id = ?`, key);
+  s.db.run(`DELETE FROM butler_event_dates WHERE event_id = ?`, key);
+  if (row?.automation_id && s.automations.get(row.automation_id)) await s.automations.delete(row.automation_id);
 }
 
 async function createReminder(s: Services, message: string, at: Date, timeZone: string): Promise<string | null> {

@@ -46,6 +46,7 @@ function setup(over: Partial<TalkDeps> = {}) {
     online: () => true,
     document: doc,
     beat: vi.fn(),
+    undo: vi.fn(async () => {}),
     now: () => Date.now(),
     id: vi.fn(() => "11111111-1111-4111-8111-111111111111"),
     ...over,
@@ -444,5 +445,38 @@ describe("headers", () => {
     for (const kept of ["default-src 'self'; script-src 'self'", "frame-ancestors 'none'", "X-Frame-Options: DENY", "X-Content-Type-Options: nosniff", "Referrer-Policy: same-origin", "Cross-Origin-Opener-Policy: same-origin", "Strict-Transport-Security: max-age=31536000"]) {
       expect(headers).toContain(kept);
     }
+  });
+});
+
+describe("a reminder added by voice", () => {
+  const added: Line = { type: "task", change: "added", title: "Call Mom", when: "Friday 25 December at 17:00" };
+  const speakTask = async (s: ReturnType<typeof setup>) => {
+    await s.start();
+    await s.say();
+    s.turns[0]!.line(added);
+    await s.reply("Remind me", "Added.");
+  };
+
+  it("is shown with what was saved, and can be taken back with the button", async () => {
+    const s = setup();
+    await speakTask(s);
+    expect(s.talk.state().task).toEqual({ change: "added", title: "Call Mom", when: "Friday 25 December at 17:00" });
+    await s.talk.undo();
+    expect(s.deps.undo).toHaveBeenCalledWith("11111111-1111-4111-8111-111111111111");
+    expect(s.talk.state().task).toMatchObject({ change: "removed", title: "Call Mom" });
+    await s.talk.undo();
+    expect(s.deps.undo).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so when it could not be taken back", async () => {
+    const s = setup({
+      undo: async () => {
+        throw new Error("There's nothing left to undo.");
+      },
+    });
+    await speakTask(s);
+    await s.talk.undo();
+    expect(s.talk.state().task).toBe(null);
+    expect(s.talk.state().answer).toBe("There's nothing left to undo.");
   });
 });

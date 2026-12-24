@@ -1,6 +1,9 @@
 /** The conversation above the pages, and the star that is tapped during it. Nothing here restarts when the page changes. */
 import { createContext, type ReactNode, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { taskDataKeys } from "../../hooks/queries";
 import { pulse } from "../pulse";
+import { areaOf } from "../sky/signs";
 import { FlatStar, useSky } from "../sky/Sky";
 import { cn } from "../../lib/utils";
 import { newTalk } from "./browser";
@@ -16,7 +19,7 @@ interface Conversation {
 const Context = createContext<Conversation | null>(null);
 export const useVoice = () => useContext(Context)!;
 
-const IDLE: TalkState = { phase: "ended", heard: "", answer: "", message: "", timing: null };
+const IDLE: TalkState = { phase: "ended", heard: "", answer: "", message: "", timing: null, task: null };
 const nothing = () => () => {};
 export function useTalkState(talk: Talk | null): TalkState {
   return useSyncExternalStore(talk?.subscribe ?? nothing, talk?.state ?? (() => IDLE));
@@ -25,9 +28,19 @@ export function useTalkState(talk: Talk | null): TalkState {
 export function ConversationProvider({ children }: { children: (conversation: Conversation) => ReactNode }) {
   const [session] = useState<Session>(() => createSession(newTalk));
   const talk = useSyncExternalStore(session.subscribe, session.talk);
-  const { phase } = useTalkState(talk);
-  const { talking } = useSky();
+  const { phase, task } = useTalkState(talk);
+  const { talking, star } = useSky();
   useEffect(() => talking(talk ? phase : null), [talk, phase]);
+  // A reminder set by voice shows in the lists at once, and feeds the star.
+  const queries = useQueryClient();
+  useEffect(() => {
+    if (!task) return;
+    for (const queryKey of taskDataKeys) void queries.invalidateQueries({ queryKey });
+    if (task.change === "removed") return;
+    pulse("added");
+    const area = areaOf(task.title);
+    if (area) star?.sign(area);
+  }, [task]);
 
   // Signing out, or closing the app, ends it. Hiding the app is handled by the conversation itself.
   useEffect(() => {

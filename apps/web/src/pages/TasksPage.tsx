@@ -1,4 +1,5 @@
 import { deadlineLabel, nextDeadline } from "../butler/deadline";
+import { useVoice } from "../butler/talk/Conversation";
 import { useBurn, useSlideUp } from "../butler/sky/burn";
 import { FlatStar } from "../butler/sky/Sky";
 import { WORDS } from "../butler/words";
@@ -211,6 +212,7 @@ export default function TasksPage() {
   }, [pendingQuickFocus, tab]);
 
   const burn = useBurn();
+  const voice = useVoice();
   const slide = useSlideUp<HTMLUListElement>();
   const create = useApiMutation(
     (payload: { title: string; due: QuickDue; priority: TaskPriority }) => {
@@ -530,6 +532,13 @@ export default function TasksPage() {
             );
           })}
         </ul>
+      )}
+
+      {!voice.talk && (
+        // Started straight from the tap, as the star is.
+        <div className="sticky bottom-2 pt-4">
+          <Button className="butler-main h-14 w-full" onClick={voice.start}>Add a task by voice</Button>
+        </div>
       )}
 
       {!error && total !== undefined && (page > 1 || total > limit) && (

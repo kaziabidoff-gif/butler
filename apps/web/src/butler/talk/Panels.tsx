@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Button } from "../../components/ui";
 import { cn } from "../../lib/utils";
 import { Orb, useVoice, useTalkState } from "./Conversation";
-import type { Phase, Timing } from "./talk";
+import type { Phase, TaskChange, Timing } from "./talk";
 
 const STATUS: Record<Phase, string> = {
   starting: "Waiting for the microphone",
@@ -21,9 +21,23 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const measured = (t: Timing) =>
   `Voice began ${seconds(t.total)} after you stopped: pause ${seconds(t.pause)}, hearing ${seconds(t.transcribe)}, answer ${seconds(t.answer)}, voice ${seconds(t.voice)}`;
 
+/** What was just saved by voice, with the way back. */
+function Added({ task, onUndo }: { task: TaskChange; onUndo(): void }) {
+  if (task.change === "removed") return <p className="text-sm text-fg-muted">Removed: {task.title}</p>;
+  return (
+    <div className="flex w-full max-w-md items-center justify-between gap-3 text-left">
+      <p className="min-w-0 text-sm leading-5">
+        <span className="block truncate font-medium">{task.title}</span>
+        <span className="butler-brass">{task.when}</span>
+      </p>
+      <Button variant="outline" size="sm" onClick={onUndo}>Undo</Button>
+    </div>
+  );
+}
+
 export function TodayConversation({ onType }: { onType: () => void }) {
   const { talk, start, end } = useVoice();
-  const { phase, heard, answer, message, timing } = useTalkState(talk);
+  const { phase, heard, answer, message, timing, task } = useTalkState(talk);
   const over = phase === "ended" || phase === "error";
 
   return (
@@ -43,6 +57,7 @@ export function TodayConversation({ onType }: { onType: () => void }) {
           </>
         )}
       </div>
+      {task && <Added task={task} onUndo={() => void talk?.undo()} />}
       {phase === "speaking" && <p className="text-sm text-fg-muted">Tap the star to interrupt</p>}
       {phase === "error" && <p role="alert" className="text-lg leading-7 text-danger">{message}</p>}
       {phase === "ended" && <p className="text-lg leading-7">{message}</p>}
@@ -63,7 +78,7 @@ export function TodayConversation({ onType }: { onType: () => void }) {
 /** Away from Today: the small star at the top right, and what is being said above the tab bar. */
 export function ConversationCaption() {
   const { talk, end } = useVoice();
-  const { phase, answer, message } = useTalkState(talk);
+  const { phase, answer, message, task } = useTalkState(talk);
   const over = phase === "ended" || phase === "error";
   const [faded, setFaded] = useState(false);
 
@@ -90,6 +105,7 @@ export function ConversationCaption() {
           ) : (
             answer && !faded && <p className="line-clamp-3 text-base leading-6">{answer}</p>
           )}
+          {task && <Added task={task} onUndo={() => void talk?.undo()} />}
         </div>
         {!over && <Button variant="outline" size="sm" onClick={end}>End</Button>}
       </div>
