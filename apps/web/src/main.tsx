@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router";
 import "./styles/index.css";
 import "./butler/theme.css";
 import { preferDarkOnce } from "./butler/darkDefault";
+import { stage } from "./butler/pulse";
 import { initTheme } from "./lib/theme";
 import { initLanguage } from "./lib/i18n";
 import { App } from "./App";
@@ -17,6 +18,7 @@ import { reloadForNewVersion } from "./lib/chunkErrors";
 preferDarkOnce(typeof localStorage === "undefined" ? undefined : localStorage);
 initTheme();
 initLanguage();
+stage.open();
 
 // A chunk from before an update is gone. If the reload is refused, the error reaches the boundary.
 window.addEventListener("vite:preloadError", (event) => {

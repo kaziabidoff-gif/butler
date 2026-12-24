@@ -1,4 +1,5 @@
 import { CSRF_HEADER, type ApiErrorBody, type ApiErrorCode, type ApiErrorReason, type ChatStreamEvent } from "@talorys/shared";
+import { beatForChatEvent, beatForRequest, pulse } from "../butler/pulse";
 import { readBackupFiles } from "./backup";
 import { i18nNow } from "./i18n";
 
@@ -58,6 +59,11 @@ export async function downloadBackup(signal: AbortSignal) {
 
 /** Same-origin JSON API call. Cookies carry the session; the custom header defeats CSRF. */
 export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+  // The star answers what really happened: a task added or done, or something that failed.
+  const tell = (ok: boolean) => {
+    const beat = beatForRequest(init.method ?? "GET", path, init.body, ok);
+    if (beat) pulse(beat);
+  };
   const res = await fetch(`/api${path}`, {
     method: init.method ?? "GET",
     credentials: "same-origin",
@@ -67,12 +73,17 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     },
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     signal: init.signal,
-  }).catch(rethrowNetworkFailure);
+  }).catch((error) => {
+    if (error instanceof TypeError) tell(false);
+    return rethrowNetworkFailure(error);
+  });
   if (!res.ok) {
+    tell(false);
     const error = await toApiError(res);
     if (res.status === 401 && !path.startsWith("/auth/")) for (const fn of unauthorizedListeners) fn();
     throw error;
   }
+  tell(true);
   return (await res.json()) as T;
 }
 
@@ -84,14 +95,19 @@ export async function streamChat(
   onEvent: (event: ChatStreamEvent) => void,
   signal: AbortSignal,
 ): Promise<void> {
+  pulse("send");
   const res = await fetch("/api/chat", {
     method: "POST",
     credentials: "same-origin",
     headers: { [CSRF_HEADER]: "1", "content-type": "application/json", accept: "text/event-stream" },
     body: JSON.stringify(payload),
     signal,
-  }).catch(rethrowNetworkFailure);
+  }).catch((error) => {
+    if (error instanceof TypeError) pulse("failed");
+    return rethrowNetworkFailure(error);
+  });
   if (!res.ok || !res.body) {
+    pulse("failed");
     const error = await toApiError(res);
     if (res.status === 401) for (const fn of unauthorizedListeners) fn();
     throw error;
@@ -113,7 +129,10 @@ export async function streamChat(
         .join("\n");
       if (!data) continue;
       try {
-        onEvent(JSON.parse(data) as ChatStreamEvent);
+        const event = JSON.parse(data) as ChatStreamEvent;
+        const beat = beatForChatEvent(event);
+        if (beat) pulse(beat);
+        onEvent(event);
       } catch {
         /* ignore malformed frame */
       }

@@ -1,39 +1,73 @@
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef } from "react";
 import art from "./assets/emblem.svg";
 import seek from "./assets/seek.svg";
-import { type LifeState, startLife } from "./life";
+import { createLife, drift, type Mode } from "./life";
+import { stage } from "./pulse";
+import fog from "./assets/fog.webp";
 import { cn } from "../lib/utils";
 
-/** The star. Still unless it is given a state; small ones never are. */
-export function Emblem({ state, size, className }: { state?: LifeState; size?: number; className?: string }) {
+/**
+ * The star. With no rank it is a still picture. With one, it may move, but only while it is
+ * on screen and no higher-ranked star is.
+ */
+export function Emblem({ rank, mode = "still", size, src = art, className }: { rank?: number; mode?: Mode; size?: number; src?: string; className?: string }) {
   const root = useRef<HTMLDivElement>(null);
+  const wanted = useRef(mode);
+  const apply = useRef(() => {});
+  wanted.current = mode;
+
   useEffect(() => {
-    const part = (name: string) => root.current?.querySelector<HTMLElement>(`.butler-${name}`) ?? null;
-    if (!state) return;
-    return startLife({ glow: part("glow"), ember: part("ember"), seek: part("seek") }, state);
-  }, [state]);
+    const el = root.current;
+    if (!el || !rank) return;
+    const part = (name: string) => el.querySelector<HTMLElement>(`.butler-${name}`);
+    const life = createLife({ root: el, glow: part("glow"), ember: part("ember"), seek: part("seek"), rings: [...el.querySelectorAll<HTMLElement>(".butler-ring")] });
+    let active = false;
+    apply.current = () => life.setMode(active ? wanted.current : "still");
+    const member = {
+      rank,
+      setActive: (next: boolean) => {
+        active = next;
+        apply.current();
+      },
+      react: life.react,
+    };
+    let leave: (() => void) | undefined;
+    const watch = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) leave ??= stage.join(member);
+      else {
+        leave?.();
+        leave = undefined;
+      }
+    });
+    watch.observe(el);
+    return () => {
+      watch.disconnect();
+      leave?.();
+      life.stop();
+    };
+  }, [rank]);
+
+  useEffect(() => apply.current(), [mode]);
+
   return (
-    <div ref={root} aria-hidden className={cn("butler-emblem", className)} style={size ? ({ "--emblem": `${size}px` } as React.CSSProperties) : undefined}>
+    <div ref={root} aria-hidden className={cn("butler-emblem", className)} style={size ? ({ "--emblem": `${size}px` } as CSSProperties) : undefined}>
       <div className="butler-glow" />
-      <img className="butler-art" src={art} alt="" />
-      {state === "thinking" && <img className="butler-seek" src={seek} alt="" />}
+      <img className="butler-art" src={src} alt="" />
+      {rank && rank > 1 ? <img className="butler-seek" src={seek} alt="" style={{ visibility: mode === "thinking" ? undefined : "hidden" }} /> : null}
       <div className="butler-ember" />
+      {rank ? [0, 1, 2].map((n) => <div key={n} className="butler-ring" />) : null}
     </div>
   );
 }
 
-/** Shown while Butler works on a reply: the arc runs until the first words, then one flare. */
-export function WorkingEmblem({ waiting }: { waiting: boolean }) {
-  const [shown, setShown] = useState(waiting);
-  useEffect(() => {
-    if (waiting) return setShown(true);
-    const timer = setTimeout(() => setShown(false), 700);
-    return () => clearTimeout(timer);
-  }, [waiting]);
-  if (!shown) return null;
-  return (
-    <div className="flex justify-center overflow-hidden py-4">
-      <Emblem state={waiting ? "thinking" : "arrived"} size={220} />
-    </div>
-  );
+/** The small star in the top bar: it answers events on screens with no larger star. */
+export function HeaderStar({ className }: { className?: string }) {
+  return <Emblem rank={1} src="/favicon.svg" className={cn("butler-small", className)} />;
+}
+
+/** The fog behind Today, drifting very slowly. */
+export function Fog() {
+  const ref = useRef<HTMLImageElement>(null);
+  useEffect(() => (ref.current ? drift(ref.current) : undefined), []);
+  return <img ref={ref} className="butler-fog" src={fog} alt="" />;
 }

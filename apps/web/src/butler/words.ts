@@ -12,5 +12,7 @@ export const WORDS = {
   approval: "Your word is law.",
   allow: "Allow",
   deny: "Deny",
+  finding: "Finding your answer",
+  answering: "Answering",
   noUndo: "This can't be undone.",
 };

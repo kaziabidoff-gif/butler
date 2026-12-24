@@ -125,7 +125,7 @@ p.text-danger::before {
 .butler-glow {
   inset: -15%;
   border-radius: 50%;
-  opacity: 0.92;
+  opacity: 0.7;
   background: radial-gradient(closest-side, rgb(217 181 116 / 0) 42%, rgb(236 208 152 / 0.95) 47%, rgb(205 168 104 / 0.5) 54%, rgb(146 114 64 / 0.22) 70%, rgb(64 50 28 / 0) 100%);
 }
 .butler-art,
@@ -140,9 +140,27 @@ p.text-danger::before {
   opacity: 0;
   background: radial-gradient(closest-side, rgb(255 252 240) 0%, rgb(240 217 168 / 0.55) 22%, rgb(217 181 116 / 0.2) 50%, rgb(217 181 116 / 0) 100%);
 }
+.butler-ring {
+  inset: 4%;
+  border-radius: 50%;
+  opacity: 0;
+  border: 2px solid #dec48f;
+}
+/* The top bar's star: a soft glow only, so it stays crisp at 24px. */
+.butler-small {
+  --emblem: 24px;
+}
+.butler-small .butler-glow {
+  inset: -30%;
+  opacity: 0;
+}
+.butler-small .butler-ember {
+  inset: 15%;
+}
 .butler-fog {
   position: absolute;
   left: 50%;
+  /* Wider than the screen so the drift never shows an edge. */
   translate: -50% 0;
   top: 36%;
   width: min(100%, 900px);

@@ -1,5 +1,7 @@
 import { OWNER_TITLE } from "@talorys/shared";
-import { Emblem, WorkingEmblem } from "../butler/Emblem";
+import { ChatStar } from "../butler/ChatStar";
+import { Emblem } from "../butler/Emblem";
+import { pulse } from "../butler/pulse";
 import { WORDS } from "../butler/words";
 import { ConversationList } from "../components/ConversationList";
 import { type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -294,7 +296,6 @@ export function ChatPage() {
                   </>
                 )}
                 {remoteStreaming && <AssistantBubble text="" tools={[]} error={null} streaming />}
-                <WorkingEmblem waiting={remoteStreaming || (!!streamHere && !streamHere.done && !streamHere.text)} />
               </div>
             )}
           </div>
@@ -310,6 +311,10 @@ export function ChatPage() {
           )}
         </div>
 
+        <ChatStar
+          waiting={remoteStreaming || (!!streamHere && !streamHere.done && !streamHere.text)}
+          answering={!!streamHere && !streamHere.done && !!streamHere.text}
+        />
         <Composer initialValue={initialPrompt} streaming={streamingHere || remoteStreaming} onSend={(t) => void send(t)} onStop={stop} autoFocus={showEmpty} restoreRef={restoreDraft} />
         <div role="status" className="sr-only">{announcement}</div>
       </section>
@@ -639,7 +644,10 @@ function Composer({
           ref={ref}
           rows={1}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => {
+              setValue(e.target.value);
+              pulse("key");
+            }}
           onKeyDown={onKeyDown}
           autoFocus={autoFocus}
           maxLength={16000}

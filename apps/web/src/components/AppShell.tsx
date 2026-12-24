@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { CommandPalette } from "./CommandPalette";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { Logo } from "./Logo";
+import { HeaderStar } from "../butler/Emblem";
 import { NotificationCenter } from "./NotificationCenter";
 import { Drawer } from "./ui";
 import { useKeyboardOpenFlag } from "../hooks/keyboard";
@@ -122,7 +122,7 @@ export function AppShell() {
       <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-subtle md:flex">
         <div className="flex h-14 items-center justify-between px-4">
           <div className="flex min-w-0 items-center gap-2.5">
-            <Logo />
+            <HeaderStar />
             <span className="truncate text-[15px] font-semibold tracking-tight">{APP_NAME}</span>
           </div>
           {bell}
@@ -197,7 +197,7 @@ export function AppShell() {
         {/* Mobile top bar */}
         <header className="flex h-14 shrink-0 items-center justify-between bg-bg px-4 md:hidden">
           <div className="flex items-center gap-2">
-            <Logo className="h-6 w-6" />
+            <HeaderStar />
             <span className="font-semibold tracking-tight">{APP_NAME}</span>
           </div>
           <div className="flex items-center">

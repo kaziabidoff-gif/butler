@@ -5,8 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Task, TodayEventsSummary, TodayProject, TodaySuggestion } from "@talorys/shared";
 import { AlarmClock, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight, Circle, CircleDot, Flag, FolderKanban, Lightbulb, MessageSquare, Plus, Webhook, X } from "lucide-react";
 import { deadlineLabel, nextDeadline } from "../butler/deadline";
-import fog from "../butler/assets/fog.webp";
-import { Emblem } from "../butler/Emblem";
+import { Emblem, Fog } from "../butler/Emblem";
+import { pulse } from "../butler/pulse";
 import { WORDS } from "../butler/words";
 import { OnboardingCard } from "../components/OnboardingCard";
 import { TaskEditor } from "../components/TaskEditor";
@@ -82,10 +82,10 @@ export default function TodayPage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-6 pt-4 sm:px-6 md:px-8 md:py-8">
       <section className="butler-hero -mx-4 sm:-mx-6 md:-mx-8">
-        <img className="butler-fog" src={fog} alt="" />
+        <Fog />
         <h1 className="butler-line relative z-10">{WORDS.todayFirst}<br />{WORDS.todaySecond}</h1>
-        <button type="button" onClick={openChat} aria-label={t("today.ask")} className="relative cursor-pointer rounded-full">
-          <Emblem state="idle" />
+        <button type="button" onPointerDown={() => pulse("press")} onClick={openChat} aria-label={t("today.ask")} className="relative cursor-pointer rounded-full">
+          <Emblem rank={2} mode="rest" />
         </button>
         <p className="relative text-base">{WORDS.star}</p>
         {next?.due_at && (

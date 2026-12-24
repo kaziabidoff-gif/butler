@@ -62,7 +62,7 @@ export function LoginPage({ configured }: { configured: boolean }) {
     <div className="flex min-h-full items-center justify-center overflow-x-hidden bg-bg p-6">
       <div className="w-full max-w-[360px] animate-slide-up">
         <div className="mb-8 flex flex-col items-center text-center">
-          <Emblem state="idle" size={340} />
+          <Emblem rank={2} mode="rest" size={340} />
           <p className="-mt-4 mb-3 text-sm font-medium text-fg-muted">{APP_NAME}</p>
           <h1 className="butler-line">{WORDS.login}</h1>
           <p className="mt-2 text-sm text-fg-muted">{t("login.tagline")}</p>
