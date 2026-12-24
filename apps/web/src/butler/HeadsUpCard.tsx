@@ -31,7 +31,7 @@ export function HeadsUpCard() {
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="font-medium">Evening heads-up</h2>
-          <p className="mt-0.5 text-sm text-fg-muted">One notification about tomorrow's tasks and anything overdue. Nothing if there are none.</p>
+          <p className="mt-0.5 text-sm text-fg-muted">One notification about tonight's and tomorrow's tasks, and anything overdue. Nothing if there are none.</p>
         </div>
         <Switch checked={data.enabled} onChange={() => save.mutate({ enabled: !data.enabled, time: data.time })} label="Evening heads-up" />
       </div>

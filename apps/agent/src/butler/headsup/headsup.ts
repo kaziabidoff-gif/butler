@@ -1,5 +1,6 @@
 /**
- * The evening heads-up: one push with tomorrow's tasks and anything overdue. It uses the Agents
+ * The evening heads-up: one push with what is still due tonight, tomorrow's tasks and anything
+ * overdue. It uses the Agents
  * SDK scheduler (one alarm at a time) and no model. See docs/tasks/005-008-grey-fog.md.
  */
 import { APP_NAME, computeNextRun, getZonedParts, OWNER_TITLE, zonedTimeToUtc } from "@talorys/shared";
@@ -14,9 +15,10 @@ const ALARM = "butler.headsup.schedule";
 /** The day the last push was about. */
 const SENT = "butler.headsup.sent";
 
-/** Short enough that both lists fit in a phone notification. */
+/** Short enough to fit in a phone notification: fewer tasks are named when the lists are long. */
 const MAX_NAMED = 3;
 const MAX_TITLE = 24;
+const MAX_BODY = 240;
 
 export interface HeadsUpScheduler {
   schedule(at: string): Promise<string>;
@@ -77,26 +79,34 @@ function send(s: Services, slot: Date): void {
     .flatMap((t) => (t.due_at ? [{ title: t.title, due: new Date(t.due_at) }] : []))
     .sort((a, b) => a.due.getTime() - b.due.getTime());
   const overdue = dated.filter((t) => t.due < now);
+  const tonight = dated.filter((t) => t.due >= now && t.due < from);
   const tomorrow = dated.filter((t) => t.due >= from && t.due < to);
-  if (!overdue.length && !tomorrow.length) return;
+  if (!overdue.length && !tonight.length && !tomorrow.length) return;
 
   const clock = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const name = (title: string) => {
     const flat = title.replace(/\s+/g, " ").trim().replace(/[.!?;:,]+$/, "");
     return flat.length > MAX_TITLE ? `${flat.slice(0, MAX_TITLE - 1).trimEnd()}…` : flat;
   };
-  const list = <T>(items: T[], describe: (item: T) => string) => {
-    const named = items.slice(0, MAX_NAMED).map(describe);
-    if (items.length > MAX_NAMED) named.push(`and ${items.length - MAX_NAMED} more`);
-    return named.join("; ");
-  };
   // 23:59 means no time was named, so none is shown.
-  const due = list(tomorrow, (t) => (clock.format(t.due) === "23:59" ? name(t.title) : `${name(t.title)} at ${clock.format(t.due)}`));
-  const late = overdue.length ? ` Overdue: ${list(overdue, (t) => name(t.title))}.` : "";
+  const timed = (t: (typeof dated)[number]) => (clock.format(t.due) === "23:59" ? name(t.title) : `${name(t.title)} at ${clock.format(t.due)}`);
+  const compose = (max: number) => {
+    const list = (items: typeof dated, describe: (item: (typeof dated)[number]) => string) => {
+      const named = items.slice(0, max).map(describe);
+      if (items.length > max) named.push(`and ${items.length - max} more`);
+      return named.join("; ");
+    };
+    const next = `${list(tomorrow, timed) || "nothing is due"}.`;
+    const first = tonight.length ? `tonight: ${list(tonight, timed)}. Tomorrow: ${next}` : `tomorrow: ${next}`;
+    const late = overdue.length ? ` Overdue: ${list(overdue, (t) => name(t.title))}.` : "";
+    return `${OWNER_TITLE}, ${first}${late}`;
+  };
+  let body = compose(MAX_NAMED);
+  for (let max = MAX_NAMED - 1; max > 0 && body.length > MAX_BODY; max--) body = compose(max);
 
   // Saved with the notification, so a repeated alarm finds it already sent.
   s.db.transaction(() => {
     s.settings.setJson(SENT, day);
-    s.notifications.create({ title: APP_NAME, body: `${OWNER_TITLE}, tomorrow: ${due || "nothing is due"}.${late}` });
+    s.notifications.create({ title: APP_NAME, body });
   });
 }

@@ -143,4 +143,37 @@ describe("the evening push", () => {
     expect(body!.length).toBeLessThanOrEqual(240);
     expect(body).toContain("and 5 more. Overdue:");
   });
+
+  it("includes what is due later the same night, first", async () => {
+    await task("Submit the form", "2032-12-23T23:00");
+    await task("Water the plants", "2032-12-23T23:59");
+    await task("Call the bank", "2032-12-24T14:00");
+    await task("Return the library book", "2032-12-21T17:00");
+    clock("2032-12-23T21:00");
+    await fire();
+    expect(await sent()).toEqual([
+      "Mr. Fool, tonight: Submit the form at 23:00; Water the plants. Tomorrow: Call the bank at 14:00. Overdue: Return the library book.",
+    ]);
+  });
+
+  it("is sent for something due tonight alone", async () => {
+    await task("Submit the form", "2032-12-23T23:00");
+    clock("2032-12-23T21:00");
+    await fire();
+    expect(await sent()).toEqual(["Mr. Fool, tonight: Submit the form at 23:00. Tomorrow: nothing is due."]);
+  });
+
+  it("stays short with all three lists full", async () => {
+    for (let i = 0; i < 8; i++) {
+      await task(`A very long task title that goes on and on, number ${i}`, "2032-12-23T23:00");
+      await task(`A very long task title that goes on and on, number ${i}`, "2032-12-24T10:00");
+      await task(`Another very long overdue task title, number ${i}`, "2032-12-20T10:00");
+    }
+    clock("2032-12-23T21:00");
+    await fire();
+    const [body] = await sent();
+    expect(body!.length).toBeLessThanOrEqual(240);
+    expect(body).toMatch(/tonight: .*Tomorrow: .*Overdue: .*more\./);
+  });
+
 });
